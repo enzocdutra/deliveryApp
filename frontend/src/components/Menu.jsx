@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { getCardapio } from '../services/Services';
 import { displayPricing } from '../lib/pricing';
+import { menuCategories } from '../lib/menu-categories';
 import { getClosedStoreMessage } from '../lib/store-hours';
 import { isRodizio, RODIZIO_NAME } from '../lib/rodizio';
 import { isProductAvailable } from '../lib/product-availability';
@@ -19,11 +20,7 @@ const rodizioProduct = {
   categoria: 'Combos',
 };
 
-const categories = [
-  ['Combos', 'Combos'], ['Normais', 'Hambúrgueres'], ['Camarao', 'Camarão'],
-  ['Duplos', 'Duplos'], ['Agridoce', 'Agridoces'], ['AgridoceGeleia', 'Agridoces com geleia'],
-  ['Alaminuta', 'À la minuta'], ['Doces', 'Doces'], ['Petiscos', 'Petiscos'], ['Bebidas', 'Bebidas'],
-];
+const categoryKeys = new Set(menuCategories.map(({ key }) => key));
 
 function menuCategory(category) {
   if (category === 'Camarão') return 'Camarao';
@@ -64,23 +61,18 @@ export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, 
     return () => controller.abort();
   }, [campaignVersion, refresh]);
 
-  useEffect(() => {
-    if (campaignVersion === undefined || hash !== '#ofertas') return;
-    const heading = document.getElementById('offers-title');
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView({ block: 'start' });
-  }, [campaignVersion, hash, key]);
-
   const products = (catalog || []).filter(product => isProductAvailable(product));
   if (!catalog?.some(product => isRodizio(product.nome)) && isProductAvailable(rodizioProduct)) {
     products.unshift({ ...rodizioProduct, pricing: campaign?.fallbackRodizioPricing });
   }
-  const known = new Set(categories.map(([category]) => category));
-  const other = [...new Set(products.map(product => menuCategory(product.categoria)))].filter(category => !known.has(category));
-  const groups = [...categories, ...other.map(category => [category, category || 'Outros itens'])]
-    .map(([key, title], index) => ({
-      key, title, anchor: `categoria-${index + 1}`,
-      products: products.filter(product => menuCategory(product.categoria) === key),
+  const other = [...new Set(products.map(product => menuCategory(product.categoria)))].filter(category => !categoryKeys.has(category));
+  const otherCategories = other.map((category, index) => ({
+    key: category, title: category || 'Outros itens', anchor: `categoria-${menuCategories.length + index + 1}`,
+  }));
+  const groups = [...menuCategories, ...otherCategories]
+    .map(group => ({
+      ...group,
+      products: products.filter(product => menuCategory(product.categoria) === group.key),
     }))
     .filter(group => group.products.length > 0);
   const offers = products.filter(product => displayPricing(product, campaign).promotionId);
@@ -100,6 +92,20 @@ export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, 
     }))
     .filter(group => group.products.length > 0);
   const count = visible.reduce((sum, group) => sum + group.products.length, 0);
+  const anchor = hash.slice(1);
+  const visibleDestination = visible.find(group => group.anchor === anchor);
+  const emptyDestination = catalog && !filtering && !visibleDestination
+    ? menuCategories.find(group => group.anchor === anchor) : null;
+  const destinationId = campaign && !filtering && hash === '#ofertas' ? 'offers-title'
+    : catalog && (visibleDestination || emptyDestination) ? `${anchor}-title` : null;
+
+  useEffect(() => {
+    if (!destinationId) return;
+    const heading = document.getElementById(destinationId);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'start' });
+  }, [destinationId, key]);
+
   const onUpdate = (key, value) => setParams(previous => {
     const next = new URLSearchParams(previous);
     if (value) next.set(key, value);
@@ -132,15 +138,6 @@ export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, 
         {redesigned && <MenuFilters query={query} category={category} offersOnly={offersOnly}
           campaign={campaign} categories={groups} count={count} onUpdate={onUpdate} />}
 
-        <nav aria-label="Categorias do cardápio" className="store-category-nav mb-8 flex flex-wrap gap-2">
-          {visible.map(group => (
-            <a key={group.anchor} href={`#${group.anchor}`}
-              className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-bold hover:border-stone-700">
-              {group.title}
-            </a>
-          ))}
-        </nav>
-
         {campaign && !filtering && (
           <section id="ofertas" className="store-offers mb-10 scroll-mt-6" aria-labelledby="offers-title">
             <h2 id="offers-title" tabIndex={-1} className="mb-4 scroll-mt-6 text-2xl font-extrabold">Ofertas Black Friday</h2>
@@ -155,10 +152,16 @@ export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, 
         <div className="space-y-10 sm:space-y-14">
           {visible.map(group => (
             <section key={group.anchor} id={group.anchor} className="store-category scroll-mt-6" aria-labelledby={`${group.anchor}-title`}>
-              <h2 id={`${group.anchor}-title`} className="mb-4 text-2xl font-extrabold sm:text-3xl">{group.title}</h2>
+              <h2 id={`${group.anchor}-title`} tabIndex={-1} className="mb-4 scroll-mt-6 text-2xl font-extrabold sm:text-3xl">{group.title}</h2>
               <ProductGrid products={group.products} onSelect={onSelect} storeOpen={storeOpen} campaign={campaign} />
             </section>
           ))}
+          {emptyDestination && (
+            <section id={emptyDestination.anchor} className="store-category scroll-mt-6" aria-labelledby={destinationId}>
+              <h2 id={destinationId} tabIndex={-1} className="mb-4 scroll-mt-6 text-2xl font-extrabold sm:text-3xl">{emptyDestination.title}</h2>
+              <p>Não há itens disponíveis nesta categoria no momento.</p>
+            </section>
+          )}
         </div>
         {!groups.length && catalog && <p role="status">Nenhum item disponível no momento.</p>}
         {filtering && !count && catalog && <p role="status">Nenhum item corresponde à busca. Altere os filtros para continuar.</p>}

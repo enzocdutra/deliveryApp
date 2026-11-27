@@ -4,6 +4,7 @@ import Logo from '../assets/Logo.png';
 import CoverImage from '../assets/Capa.jpg';
 import { STORE_HOURS } from '../lib/store-hours';
 import { CampaignBanner } from './Campaign';
+import StoreNavigation from './StoreNavigation';
 
 const Header = ({ storeOpen = false, statusMessage = '', campaign }) => {
   const [failedVersion, setFailedVersion] = useState(null);
@@ -23,7 +24,7 @@ const Header = ({ storeOpen = false, statusMessage = '', campaign }) => {
         <div className="store-hero-shade absolute inset-0 bg-gradient-to-b from-black/80 via-black/55 to-stone-950" />
 
         <div className="store-hero-inner relative z-10 mx-auto flex min-h-[520px] w-full max-w-6xl flex-col justify-between px-4 py-5 sm:min-h-[580px] sm:px-6 lg:px-8">
-          <div className="store-brand flex items-center justify-between gap-3">
+          <div className="store-brand flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <img
                 src={Logo}
@@ -36,11 +37,14 @@ const Header = ({ storeOpen = false, statusMessage = '', campaign }) => {
               </div>
             </div>
 
-            <div className={`hidden items-center gap-2 rounded-full px-4 py-2 text-sm font-bold shadow-lg sm:flex ${
-              storeOpen ? 'bg-emerald-500 text-white' : 'bg-red-600 text-white'
-            }`}>
-              <span className="h-2.5 w-2.5 rounded-full bg-white" />
-              {storeOpen ? 'Aberto agora' : 'Fechado'}
+            <div className="ml-auto flex shrink-0 items-center gap-3">
+              <div className={`hidden items-center gap-2 rounded-full px-4 py-2 text-sm font-bold shadow-lg sm:flex ${
+                storeOpen ? 'bg-emerald-500 text-white' : 'bg-red-600 text-white'
+              }`}>
+                <span className="h-2.5 w-2.5 rounded-full bg-white" />
+                {storeOpen ? 'Aberto agora' : 'Fechado'}
+              </div>
+              <StoreNavigation campaign={campaign} />
             </div>
           </div>
 
@@ -70,7 +74,7 @@ const Header = ({ storeOpen = false, statusMessage = '', campaign }) => {
                 <Clock size={18} className="text-amber-300" />
                 <span>{statusMessage || `Pedidos das ${STORE_HOURS.label}`}</span>
               </div>
-              <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+              <div id="retirada" tabIndex={-1} className="flex scroll-mt-4 items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
                 <MapPin size={18} className="text-amber-300" />
                 <span>Av. Presidente Vargas 24, Bagé</span>
               </div>

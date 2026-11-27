@@ -170,6 +170,59 @@ test('admin, upload responsivo, busca e redução de movimento', async ({ page, 
     .some(entry => entry.name.includes('/storefront/motion')))).toBe(false);
 });
 
+test('menu lateral fecha e navega em desktop e mobile', async ({ page, request }) => {
+  const headers = await operator(request);
+  await configureCampaign(request, headers);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Ofertas Black Friday' })).toBeVisible();
+
+  const trigger = page.locator('button[aria-label="Abrir menu"]');
+  const menu = page.getByRole('dialog', { name: 'Menu', exact: true });
+  await trigger.press('Enter');
+  await expect(menu.getByRole('button', { name: 'Fechar menu' })).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const categoryMenu = menu.getByRole('region', { name: 'Categorias do cardápio' });
+  const categoryLinks = categoryMenu.getByRole('link');
+  await expect(categoryLinks).toHaveText([
+    'Combos', 'Hambúrgueres', 'Camarão', 'Duplos', 'Agridoces', 'Agridoces com geleia',
+    'À la minuta', 'Doces', 'Petiscos', 'Bebidas',
+  ]);
+  expect(await categoryLinks.evaluateAll(links => links.map(link => link.hash)))
+    .toEqual(Array.from({ length: 10 }, (_, index) => `#categoria-${index + 1}`));
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await menu.getByRole('link', { name: 'Ofertas Black Friday' }).click();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/#ofertas$/);
+  await expect(page.getByRole('heading', { name: 'Ofertas Black Friday' })).toBeFocused();
+
+  await trigger.click();
+  await menu.getByRole('link', { name: 'Retirada' }).click();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/#retirada$/);
+  await expect(page.locator('#retirada')).toBeVisible();
+
+  if (process.env.VITE_STOREFRONT_REDESIGN !== 'false') {
+    await page.getByRole('searchbox', { name: 'Buscar no cardápio' }).fill('Cheese');
+    await expect(page).toHaveURL(/\?q=Cheese/);
+  }
+  await trigger.click();
+  await categoryMenu.getByRole('link', { name: 'Bebidas', exact: true }).click();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/\/#categoria-10$/);
+  await expect(page.getByRole('heading', { name: 'Bebidas', exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Refrigerante', exact: true })).toBeVisible();
+
+  await trigger.click();
+  await categoryMenu.getByRole('link', { name: 'Camarão', exact: true }).click();
+  await expect(page).toHaveURL(/#categoria-3$/);
+  await expect(page.getByRole('heading', { name: 'Camarão', exact: true })).toBeFocused();
+  await expect(page.getByText('Não há itens disponíveis nesta categoria no momento.')).toBeVisible();
+});
+
 test('layout cabe de 320 a 1440 px', async ({ page, request }, info) => {
   test.skip(info.project.name !== 'desktop');
   const headers = await operator(request);
