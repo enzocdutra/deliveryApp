@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { extraOptions as defaultExtraOptions } from '../lib/product-options';
 import { getCampaign } from '../services/Services';
 
-const inactive = { campaign: null, extraOptions: {}, ready: false };
+const inactive = { campaign: null, extraOptions: defaultExtraOptions, ready: false };
 
 export function useCampaign() {
   const [status, setStatus] = useState(inactive);
@@ -25,7 +26,11 @@ export function useCampaign() {
           ? Infinity
           : Math.max(0, data.nextBoundaryMs - data.serverTimeMs - (performance.now() - started));
         const campaign = remaining > 0 ? data.campaign : null;
-        setStatus({ ...data, campaign, ready: true });
+        const hasExtraOptions = Object.keys(data.extraOptions || {}).length > 0;
+        setStatus(previous => ({
+          ...data, campaign, ready: true,
+          extraOptions: hasExtraOptions ? data.extraOptions : previous.extraOptions,
+        }));
         if (campaign && Number.isFinite(remaining)) {
           expiry = setTimeout(() => setStatus(previous => ({ ...previous, campaign: null })), remaining);
         }

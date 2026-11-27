@@ -44,6 +44,34 @@ async function configureCampaign(request, headers, patch = {}) {
   return response.json();
 }
 
+test('adicionais aparecem e entram no carrinho quando a API de promoções retorna 404', async ({ page, request }) => {
+  const headers = await operator(request);
+  await configureCampaign(request, headers, { enabled: false });
+  const liveOptions = await (await request.get(`${api}/promocoes`)).json();
+  const optionCount = Object.values(liveOptions.extraOptions).flat().length;
+  await page.clock.setFixedTime(new Date('2026-11-27T22:30:00Z'));
+  const promotionUrl = `${api}/promocoes`;
+  await page.route(promotionUrl, route => route.fulfill({
+    status: 404, headers: { 'access-control-allow-origin': '*' }, body: 'Cannot GET /promocoes',
+  }));
+  const unavailable = page.waitForResponse(response => response.url() === promotionUrl && response.status() === 404);
+  await page.goto('/');
+  await unavailable;
+
+  await page.getByRole('button', { name: 'Escolher Cheese' }).click();
+  const product = page.getByRole('dialog', { name: 'Cheese' });
+  await expect(product.getByRole('heading', { name: 'Adicionais' })).toBeVisible();
+  await expect(product.getByRole('checkbox')).toHaveCount(optionCount);
+  await product.getByText('Bacon', { exact: true }).click();
+  await expect(product.getByRole('checkbox', { name: /^Bacon/ })).toBeChecked();
+  await expect(product.getByText(brl(67.90), { exact: true })).toBeVisible();
+  await product.getByRole('button', { name: 'Adicionar ao pedido' }).click();
+  await page.getByRole('button', { name: 'Ver carrinho com 1 item' }).click();
+  const cart = page.getByRole('dialog', { name: 'Seu carrinho' });
+  await expect(cart.getByText('Bacon', { exact: true })).toBeVisible();
+  await expect(cart).toContainText(brl(67.90));
+});
+
 test('vitrine, produto, carrinho misto, revalidação e referência', async ({ page, request }, info) => {
   const headers = await operator(request);
   await configureCampaign(request, headers);

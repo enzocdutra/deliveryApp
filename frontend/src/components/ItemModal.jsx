@@ -4,13 +4,10 @@ import { AlertCircle, Check, Minus, Plus, X } from 'lucide-react';
 import { getClosedStoreMessage } from '../lib/store-hours';
 import { isRodizio, rodizioFlavors, REQUIRED_FLAVORS } from '../lib/rodizio';
 import { isProductAvailable } from '../lib/product-availability';
+import { hamburgerCategories, maxHamburgerExtras, mayonnaiseExtraId } from '../lib/product-options';
 import { centsFromPrice, money } from '../lib/pricing';
 import { ProductPrice } from './ProductPrice';
 import { useStoreDialog } from '../hooks/useStoreDialog';
-
-const hamburgerCategories = ['Normais', 'Duplos', 'Camarao', 'Agridoce', 'AgridoceGeleia'];
-const maxHamburgerExtras = 3;
-const mayonnaiseExtraId = 30;
 
 const ItemModal = ({
   itemTitle,
