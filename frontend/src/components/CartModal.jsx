@@ -1,607 +1,290 @@
-// CartModal.jsx - VERSÃO CORRIGIDA WHATSAPP IPHONE/ANDROID
-import React, { useContext, useState, useEffect } from 'react';
-import { CartContext } from '../Context/CartContext';
-import { getClosedStoreMessage } from '../lib/store-hours';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { CartContext } from '../Context/cart';
 import { flavorNames, hasValidRodizioFlavors } from '../lib/rodizio';
+import { isProductAvailable, PRODUCT_UNAVAILABLE_MESSAGE } from '../lib/product-availability';
+import { centsFromPrice, money } from '../lib/pricing';
+import { prepareOrder, quoteOrder } from '../services/Services';
+import { useStoreDialog } from '../hooks/useStoreDialog';
 
-const CartModal = ({ isOpen, onClose, storeOpen = false }) => {
+const whatsappUrl = (message) => `https://wa.me/555397082320?text=${encodeURIComponent(message)}`;
+const dateFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' });
+const field = 'w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 py-2.5 text-base';
+
+function orderMessage(order, cart, form) {
+  const items = order.lines.map((line, index) => {
+    const parts = [
+      `*${line.name}*`,
+      `${line.quantity} × ${money(line.unitCents)} = *${money(line.lineCents)}*`,
+    ];
+    if (line.discountCents) parts.push(`Desconto Black Friday: ${money(line.discountCents)}`);
+    if (line.flavors.length) parts.push(`Sabores: ${flavorNames(line.flavors).join(', ')}`);
+    if (line.extras.length) parts.push(`Adicionais: ${line.extras.map(extra => `${extra.name} (+${money(centsFromPrice(extra.price))})`).join(', ')}`);
+    if (cart[index].comments) parts.push(`Observações: ${cart[index].comments}`);
+    return parts.join('\n');
+  });
+  const delivery = form.delivery === 'entrega'
+    ? `Entrega: ${[form.address, form.neighborhood, form.complement].filter(Boolean).join(', ')}\nFrete a combinar com a loja.`
+    : 'Retirada no local: Av. Presidente Vargas 24';
+  const payment = {
+    pix: 'PIX',
+    cartoes: `Cartão ${form.cardType} (${form.cardBrand})`,
+    dinheiro: `Dinheiro, troco para R$ ${form.changeFor}`,
+  };
+  return [
+    `*PEDIDO — ${dateFormat.format(new Date(order.preparedAt))}*`,
+    `Referência: ${order.reference}`,
+    ...items,
+    `*Subtotal dos itens: ${money(order.totalCents)}*`,
+    `Cliente: ${form.clientName}`,
+    delivery,
+    `Pagamento: ${payment[form.payment]}`,
+    '_Pedido via cardapiolaburguer.netlify.app_',
+  ].join('\n\n');
+}
+
+function matchesCart(quote, cart) {
+  return quote.lines.every((line, index) => {
+    const item = cart[index];
+    return line.unitCents === item.unitCents
+      && line.name === item.name
+      && line.discountCents === item.discountCents;
+  });
+}
+
+const requestLines = cart => cart.map(item => ({
+  productId: item.productId, quantity: item.quantity,
+  extraIds: item.extras.map(extra => extra.id), flavors: item.flavors,
+}));
+
+const priceReviewMessage = 'O valor ou desconto mudou. Confira o subtotal atualizado antes de confirmar.';
+const initialForm = { clientName: '', delivery: 'retirar', address: '', neighborhood: '', complement: '', payment: 'pix', cardType: 'Débito', cardBrand: '', changeFor: '' };
+
+export default function CartModal({ isOpen, onClose, storeOpen, campaignVersion }) {
   const { cart, removeItemFromCart, clearCart } = useContext(CartContext);
-  const [deliveryType, setDeliveryType] = useState('retirar');
-  const [address, setAddress] = useState('');
-  const [neighborhood, setNeighborhood] = useState('');
-  const [complement, setComplement] = useState('');
-  const [clientName, setClientName] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('pix');
-  const [cardType, setCardType] = useState('debito');
-  const [changeFor, setChangeFor] = useState('');
-  const [cardBrand, setCardBrand] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [alertMessage, setAlertMessage] = useState('');
-  const [alertType, setAlertType] = useState('');
-  const [showCopyMessage, setShowCopyMessage] = useState(false);
-  const [whatsappMessage, setWhatsappMessage] = useState('');
-  
-  const total = cart.reduce((sum, item) => sum + item.finalPrice, 0);
+  const [form, setForm] = useState(initialForm);
+  const [review, setReview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [message, setMessage] = useState('');
+  const [completed, setCompleted] = useState(null);
+  const attempt = useRef(null);
+  const dialog = useStoreDialog(isOpen);
   const validFlavors = cart.every(hasValidRodizioFlavors);
+  const available = cart.every(item => isProductAvailable(item));
+  const activeReview = review?.cart === cart ? review.quote : null;
+  const totals = completed || activeReview || cart.reduce((sum, item) => ({
+    totalCents: sum.totalCents + item.lineCents,
+    discountCents: sum.discountCents + item.discountCents,
+  }), { totalCents: 0, discountCents: 0 });
 
-  // Mostrar alerta temporário
-  const showAlert = (message, type = 'error') => {
-    setAlertMessage(message);
-    setAlertType(type);
-    setTimeout(() => {
-      setAlertMessage('');
-      setAlertType('');
-    }, 4000);
-  };
-
-  // Reset form when modal opens/closes
   useEffect(() => {
-    if (!isOpen) {
-      setClientName('');
-      setAddress('');
-      setNeighborhood('');
-      setComplement('');
-      setChangeFor('');
-      setCardBrand('');
-      setAlertMessage('');
-      setShowCopyMessage(false);
-      setWhatsappMessage('');
+    if (!isOpen || !cart.length || completed || busy || !available || !validFlavors || attempt.current) return;
+    const controller = new AbortController();
+    quoteOrder(requestLines(cart), controller.signal).then(quote => {
+      if (controller.signal.aborted) return;
+      if (!matchesCart(quote, cart)) {
+        setReview({ cart, quote });
+        setNotice(priceReviewMessage);
+      } else {
+        setReview(previous => previous?.cart === cart && !matchesCart(previous.quote, cart)
+          ? { cart, quote } : previous);
+      }
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [isOpen, cart, campaignVersion, completed, busy, available, validFlavors]);
+
+  function close() {
+    if (busy) return;
+    if (completed) {
+      clearCart();
+      setForm(initialForm);
+      setCompleted(null);
+      setMessage('');
     }
-  }, [isOpen]);
+    setReview(null);
+    attempt.current = null;
+    setNotice('');
+    onClose();
+  }
 
-  const formatCurrency = (value) => {
-    return value.toFixed(2).replace('.', ',');
-  };
+  const change = (event) => setForm(previous => ({ ...previous, [event.target.name]: event.target.value }));
 
-  // FUNÇÃO UNIVERSAL PARA WHATSAPP - CORRIGIDA
-  const OPEN_WHATSAPP_UNIVERSAL = (message) => {
-    const phoneNumber = "555397082320";
-    const encodedMessage = encodeURIComponent(message);
-    
-    // URL universal que funciona em todos os dispositivos
-    const universalURL = `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
-    
-    // Para iOS - tenta abrir o app primeiro
-    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-      const appURL = `whatsapp://send?phone=${phoneNumber}&text=${encodedMessage}`;
-      
-      // Tenta abrir o app
-      window.location.href = appURL;
-      
-      // Fallback após 1 segundo
-      setTimeout(() => {
-        if (!document.hidden) {
-          window.open(universalURL, '_blank');
-        }
-      }, 1000);
-    } 
-    // Para Android
-    else if (/Android/.test(navigator.userAgent)) {
-      window.open(universalURL, '_blank');
-    } 
-    // Para desktop e outros
-    else {
-      window.open(universalURL, '_blank');
-    }
-  };
-
-  // FUNÇÃO ALTERNATIVA MAIS CONFIÁVEL
-  const openWhatsAppReliable = (message) => {
-    const phoneNumber = "555397082320";
-    const encodedMessage = encodeURIComponent(message);
-    
-    // URL principal
-    const mainURL = `https://api.whatsapp.com/send?phone=${phoneNumber}&text=${encodedMessage}`;
-    
-    // Cria um link temporário e clica nele (funciona melhor no mobile)
-    const link = document.createElement('a');
-    link.href = mainURL;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.style.display = 'none';
-    
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  // FUNÇÃO DE COPIA PARA ÁREA DE TRANSFERÊNCIA
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text).then(() => {
-      showAlert('📋 Mensagem copiada! Cole no WhatsApp', 'success');
-    }).catch(() => {
-      // Fallback para métodos antigos
-      const textArea = document.createElement('textarea');
-      textArea.value = text;
-      document.body.appendChild(textArea);
-      textArea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textArea);
-      showAlert('📋 Mensagem copiada! Cole no WhatsApp', 'success');
-    });
-  };
-
-  // PREPARAR MENSAGEM DO PEDIDO
-  const prepareOrderMessage = () => {
-    const cartItemsText = cart
-      .map((item) => {
-        let text = `🍔 *${item.name}*`;
-        text += `\n📦 Quantidade: *${item.quantity}*`;
-        text += `\n💰 Valor: *R$ ${formatCurrency(item.finalPrice)}*`;
-        
-        if (item.flavors?.length > 0) {
-          text += `\n*Sabores: ${flavorNames(item.flavors).join(', ')}*`;
-        }
-
-        if (item.extras?.length > 0) {
-          text += `\n*➕ Adicionais:*`;
-          item.extras.forEach(extra => {
-            text += `\n*• ${extra.name} (+R$ ${formatCurrency(extra.price)})*`;
-          });
-        }
-
-        if (item.comments) {
-          text += `\n📝 *Observações: ${item.comments}*`;
-        }
-        
-        text += `\n────────────────────`;
-        return text;
-      })
-      .join("\n\n");
-
-    const enderecoText = deliveryType === 'entrega' 
-      ? `📍 Entrega: ${address}, ${neighborhood}${complement ? ` - ${complement}` : ''}`
-      : "🏠 Retirada no local - Av. Presidente Vargas 24";
-
-    // Informações de pagamento para ambos os tipos
-    let pagamentoText = "";
-    if (paymentMethod === 'pix') {
-      pagamentoText = "💳 Pagamento: PIX";
-    } else if (paymentMethod === 'cartoes') {
-      pagamentoText = `💳 Pagamento: Cartão ${cardType === 'debito' ? 'Débito' : 'Crédito'}${cardBrand ? ` (${cardBrand})` : ''}`;
-    } else if (paymentMethod === 'dinheiro') {
-      pagamentoText = `💵 Pagamento: Dinheiro${changeFor ? ` - Troco para R$ ${changeFor}` : ''}`;
-    }
-
-    return `📢 *NOVO PEDIDO - ${new Date().toLocaleDateString('pt-BR')}* 📢
-
-🍽️ Pedido:
-${cartItemsText}
-
-*🧾 Total: R$ ${formatCurrency(total)}*
-
-🙍‍♂️ Cliente: ${clientName}
-
-${enderecoText}
-
-${pagamentoText}
-
-_Pedido via cardapiolaburguer.netlify.app_`;
-  };
-
-  const handleCheckout = async () => {
-    if (isSubmitting) return;
-    if (!validFlavors) {
-      showAlert('Escolha exatamente 6 sabores para cada Rodízio na caixa LB. Remova a caixa incompleta e adicione novamente.');
+  async function checkout(event) {
+    event.preventDefault();
+    if (busy || !cart.length || !storeOpen || !available || !validFlavors || completed) return;
+    const { clientName, delivery, address, payment, cardBrand, changeFor } = form;
+    if (!clientName.trim() || (delivery === 'entrega' && !address.trim())
+      || (payment === 'cartoes' && !cardBrand.trim()) || (payment === 'dinheiro' && !changeFor.trim())) {
+      setNotice('Preencha os dados obrigatórios para continuar.');
       return;
     }
-    
-    setIsSubmitting(true);
-    setAlertMessage('');
-
+    setBusy(true);
+    setNotice('');
     try {
-      if (!storeOpen) {
-        showAlert(getClosedStoreMessage(), 'warning');
-        setIsSubmitting(false);
+      const lines = requestLines(cart);
+      const quote = activeReview || await quoteOrder(lines);
+      if (!activeReview && !matchesCart(quote, cart)) {
+        setReview({ cart, quote });
+        setNotice(priceReviewMessage);
         return;
       }
-
-      // Verificações básicas (lógica de horário removida)
-      if (!cart.length) {
-        showAlert("🛒 Seu carrinho está vazio!", 'warning');
-        setIsSubmitting(false);
-        return;
+      if (attempt.current?.quoteToken !== quote.quoteToken) {
+        attempt.current = { requestId: crypto.randomUUID(), quoteToken: quote.quoteToken };
       }
-
-      if (!clientName.trim()) {
-        showAlert("👤 Por favor, informe seu nome", 'error');
-        setIsSubmitting(false);
-        return;
-      }
-
-      // Validações para entrega
-      if (deliveryType === 'entrega') {
-        if (!address.trim()) {
-          showAlert("📍 Informe o endereço para entrega", 'error');
-          setIsSubmitting(false);
-          return;
-        }
-      }
-
-      // Validações de pagamento (agora aplicam-se para ambos os tipos)
-      if (paymentMethod === 'dinheiro' && !changeFor.trim()) {
-        showAlert("💵 Informe para quanto precisa de troco", 'error');
-        setIsSubmitting(false);
-        return;
-      }
-      
-      if (paymentMethod === 'cartoes' && !cardBrand.trim()) {
-        showAlert("💳 Informe a bandeira do cartão", 'error');
-        setIsSubmitting(false);
-        return;
-      }
-
-      // Prepara a mensagem
-      const message = prepareOrderMessage();
-      setWhatsappMessage(message);
-
-      // Simula processamento
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      // Tenta abrir o WhatsApp
-      openWhatsAppReliable(message);
-
-      showAlert("✅ Pedido preparado! Verifique o WhatsApp", 'success');
-      
-      // Mostra opção de copiar após 2 segundos
-      setTimeout(() => {
-        setShowCopyMessage(true);
-      }, 2000);
-
-      // Limpa o carrinho após 5 segundos
-      setTimeout(() => {
-        clearCart();
-        onClose();
-      }, 5000);
-
+      // Retém a mesma cotação se a resposta de preparação se perder.
+      setReview({ cart, quote, accepted: true });
+      const order = await prepareOrder({ ...attempt.current, expiresAtMs: quote.expiresAtMs, lines });
+      const orderText = orderMessage(order, cart, form);
+      setCompleted(order);
+      setMessage(orderText);
+      window.open(whatsappUrl(orderText), '_blank', 'noopener,noreferrer');
     } catch (error) {
-      console.error('Erro no checkout:', error);
-      showAlert("❌ Erro ao processar pedido. Tente novamente.", 'error');
-      setIsSubmitting(false);
+      const response = error.response?.data;
+      if (response?.quote) {
+        attempt.current = null;
+        setReview({ cart, quote: response.quote });
+      } else if (error.response?.status === 409) {
+        attempt.current = null;
+        setReview(null);
+      }
+      setNotice(response?.error || 'Não foi possível validar o pedido. Tente novamente.');
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
-  // Função específica para copiar mensagem
-  const handleCopyMessage = () => {
-    if (!validFlavors) return;
-    if (whatsappMessage) {
-      copyToClipboard(whatsappMessage);
-    } else {
-      const message = prepareOrderMessage();
-      copyToClipboard(message);
+  async function copyMessage() {
+    try {
+      await navigator.clipboard.writeText(message);
+      setNotice('Mensagem copiada. Cole no WhatsApp da loja.');
+    } catch {
+      setNotice('Abra o WhatsApp pelo link ou selecione a mensagem abaixo para copiar.');
     }
-  };
-
-  // Função para abrir WhatsApp manualmente
-  const handleOpenWhatsAppManual = () => {
-    if (!validFlavors) return;
-    const message = whatsappMessage || prepareOrderMessage();
-    openWhatsAppReliable(message);
-  };
+  }
 
   if (!isOpen) return null;
-
+  const needsReview = activeReview && !review.accepted;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Alert Message */}
-        {alertMessage && (
-          <div className={`p-4 text-white font-semibold ${
-            alertType === 'success' ? 'bg-green-500' : 
-            alertType === 'warning' ? 'bg-yellow-500' : 'bg-red-500'
-          }`}>
-            <div className="flex items-center justify-between">
-              <span>{alertMessage}</span>
-              <button 
-                onClick={() => setAlertMessage('')}
-                className="text-white hover:text-gray-200 text-lg"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-        )}
+    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); close(); }}
+      aria-labelledby="cart-title" className="store-dialog store-cart m-auto w-[calc(100%-1.5rem)] max-w-xl rounded-xl bg-white text-stone-950">
+      <form onSubmit={checkout} className="flex max-h-[min(90dvh,52rem)] flex-col">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-stone-200 px-4 py-3 sm:px-6">
+          <h2 id="cart-title" className="text-xl font-extrabold">Seu carrinho</h2>
+          <button type="button" onClick={close} aria-label="Fechar carrinho" disabled={busy}
+            className="grid size-11 place-items-center rounded-lg hover:bg-stone-100"><X aria-hidden="true" /></button>
+        </header>
 
-        {/* Header */}
-        <div className="bg-red-600 p-6 text-white">
-          <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-bold">
-              🛒 Seu Pedido
-              {cart.length > 0 && (
-                <span className="ml-2 bg-white text-red-600 text-sm px-2 py-1 rounded-full">
-                  {cart.length} {cart.length === 1 ? 'item' : 'itens'}
-                </span>
-              )}
-            </h2>
-            <button
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="text-2xl hover:scale-110 transition-transform disabled:opacity-50"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
-          {!storeOpen && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-800">
-              {getClosedStoreMessage()}
-            </div>
-          )}
-
-          {cart.length === 0 ? (
-            <div className="text-center py-8">
-              <div className="text-4xl mb-2">😔</div>
-              <p className="text-gray-600">Seu carrinho está vazio</p>
-              <p className="text-gray-500 text-sm mt-1">Adicione itens deliciosos para continuar</p>
-            </div>
-          ) : (
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
+          {completed ? (
+            <section className="space-y-4">
+              <h3 className="text-lg font-bold">Pedido preparado</h3>
+              <p>Envie a mensagem no WhatsApp para combinar a entrega ou retirada e o pagamento.</p>
+              <p className="break-all text-sm text-stone-700">Referência {completed.reference}</p>
+              <div className="flex flex-wrap gap-3">
+                <a href={whatsappUrl(message)} target="_blank" rel="noopener noreferrer"
+                  className="rounded-lg bg-emerald-800 px-4 py-3 font-bold text-white hover:bg-emerald-900">Abrir WhatsApp</a>
+                <button type="button" onClick={copyMessage} className="rounded-lg border border-stone-400 px-4 py-3">Copiar mensagem</button>
+              </div>
+              <details><summary className="cursor-pointer">Ver mensagem</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm">{message}</p></details>
+            </section>
+          ) : cart.length ? (
             <>
-              {/* Itens do carrinho */}
-              <div className="space-y-4 mb-6">
-                {cart.map((item, index) => (
-                  <div key={index} className="border border-gray-200 rounded-lg p-4 shadow-sm">
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-gray-800">{item.name}</h3>
-                        <p className="text-sm text-gray-600 mt-1">Quantidade: {item.quantity}</p>
-                        {item.flavors?.length > 0 && (
-                          <p className="mt-2 text-sm text-gray-700">
-                            <span className="font-semibold">Sabores:</span> {flavorNames(item.flavors).join(', ')}
-                          </p>
-                        )}
-                        {item.extras?.length > 0 && (
-                          <div className="mt-2">
-                            <p className="text-xs font-medium text-gray-500">Adicionais:</p>
-                            {item.extras.map(extra => (
-                              <span key={extra.id} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded mr-1">
-                                {extra.name}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        {item.comments && (
-                          <p className="text-xs text-gray-600 mt-1">
-                            <span className="font-medium">Obs:</span> {item.comments}
-                          </p>
-                        )}
+              <ul className="divide-y divide-stone-200">
+                {cart.map((item, index) => {
+                  const line = activeReview?.lines[index] || item;
+                  return (
+                    <li key={item.cartId} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0">
+                      <div className="min-w-0">
+                        <h3 className="break-words font-bold">{line.name}</h3>
+                        <p className="text-sm text-stone-700">{line.quantity} × {money(line.unitCents)}</p>
+                        {line.discountCents > 0 && <p className="text-sm text-red-800">Black Friday −{money(line.discountCents)}</p>}
+                        {item.flavors.length > 0 && <p className="text-sm">{flavorNames(item.flavors).join(', ')}</p>}
+                        {line.extras.length > 0 && <p className="text-sm">{line.extras.map(extra => extra.name).join(', ')}</p>}
+                        {item.comments && <p className="break-words text-sm text-stone-700">{item.comments}</p>}
                       </div>
-                      <div className="text-right ml-4">
-                        <p className="text-red-600 font-bold">R$ {formatCurrency(item.finalPrice)}</p>
-                        <button
-                          onClick={() => removeItemFromCart(item.name, item.extrasTotal, item.comments, item.flavors)}
-                          className="text-red-500 hover:text-red-700 text-sm mt-2 disabled:opacity-50"
-                          disabled={isSubmitting}
-                        >
-                          Remover
-                        </button>
+                      <div className="text-right">
+                        <p className="font-bold tabular-nums">{money(line.lineCents)}</p>
+                        <button type="button" onClick={() => { removeItemFromCart(item.cartId); setNotice(''); }}
+                          aria-label={`Remover ${line.name}`} disabled={busy} className="min-h-11 text-sm text-red-800 underline">Remover</button>
                       </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <fieldset disabled={busy} className="mt-4 grid min-w-0 gap-4 border-t border-stone-200 pt-4">
+                <legend className="pr-2 font-extrabold">Dados do pedido</legend>
+                <label className="grid gap-1 text-sm font-semibold">Seu nome
+                  <input name="clientName" value={form.clientName} onChange={change} required maxLength={100} autoComplete="name" className={field} />
+                </label>
+                <label className="grid gap-1 text-sm font-semibold">Tipo de entrega
+                  <select name="delivery" value={form.delivery} onChange={change} className={field}>
+                    <option value="retirar">Retirar na loja</option><option value="entrega">Entrega</option>
+                  </select>
+                </label>
+                {form.delivery === 'entrega' && (
+                  <>
+                    <label className="grid gap-1 text-sm font-semibold">Endereço e número
+                      <input name="address" value={form.address} onChange={change} required maxLength={180} autoComplete="street-address" className={field} />
+                    </label>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="grid gap-1 text-sm font-semibold">Bairro
+                        <input name="neighborhood" value={form.neighborhood} onChange={change} maxLength={80} className={field} />
+                      </label>
+                      <label className="grid gap-1 text-sm font-semibold">Complemento
+                        <input name="complement" value={form.complement} onChange={change} maxLength={100} className={field} />
+                      </label>
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Total */}
-              <div className="bg-gray-50 rounded-lg p-4 mb-6 border border-gray-200">
-                <div className="flex justify-between text-lg font-bold">
-                  <span className="text-gray-800">Total do Pedido:</span>
-                  <span className="text-green-600">R$ {formatCurrency(total)}</span>
-                </div>
-              </div>
-
-              {/* Formulário */}
-              <div className="space-y-6">
-                <div>
-                  <label className="block font-semibold mb-2 text-gray-800">👤 Seu Nome *</label>
-                  <input
-                    type="text"
-                    className="w-full p-3 border border-gray-300 rounded-lg focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200 transition-colors"
-                    placeholder="Digite seu nome completo"
-                    value={clientName}
-                    onChange={(e) => setClientName(e.target.value)}
-                    disabled={isSubmitting}
-                  />
-                </div>
-
-                {/* Tipo de entrega */}
-                <div>
-                  <label className="block font-semibold mb-2 text-gray-800">🚚 Tipo de Entrega</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setDeliveryType('retirar')}
-                      className={`p-4 rounded-lg border-2 transition-all ${
-                        deliveryType === 'retirar' 
-                          ? 'border-red-500 bg-red-50 text-red-700' 
-                          : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
-                      } disabled:opacity-50`}
-                      disabled={isSubmitting}
-                    >
-                      <div className="text-center">
-                        <div className="text-xl mb-1">🏪</div>
-                        <span className="font-medium">Retirar</span>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeliveryType('entrega')}
-                      className={`p-4 rounded-lg border-2 transition-all ${
-                        deliveryType === 'entrega' 
-                          ? 'border-red-500 bg-red-50 text-red-700' 
-                          : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
-                      } disabled:opacity-50`}
-                      disabled={isSubmitting}
-                    >
-                      <div className="text-center">
-                        <div className="text-xl mb-1">🚗</div>
-                        <span className="font-medium">Entrega</span>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Endereço para entrega */}
-                {deliveryType === 'entrega' && (
-                  <div className="space-y-3">
-                    <label className="block font-semibold text-gray-800">📍 Endereço de Entrega *</label>
-                    <input
-                      type="text"
-                      className="w-full p-3 border border-gray-300 rounded-lg focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
-                      placeholder="Rua, número, apartamento..."
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                    <div className="grid grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        className="p-3 border border-gray-300 rounded-lg focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
-                        placeholder="Bairro"
-                        value={neighborhood}
-                        onChange={(e) => setNeighborhood(e.target.value)}
-                        disabled={isSubmitting}
-                      />
-                      <input
-                        type="text"
-                        className="p-3 border border-gray-300 rounded-lg focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
-                        placeholder="Complemento (opcional)"
-                        value={complement}
-                        onChange={(e) => setComplement(e.target.value)}
-                        disabled={isSubmitting}
-                      />
-                    </div>
+                  </>
+                )}
+                <label className="grid gap-1 text-sm font-semibold">Forma de pagamento
+                  <select name="payment" value={form.payment} onChange={change} className={field}>
+                    <option value="pix">PIX</option><option value="cartoes">Cartão</option><option value="dinheiro">Dinheiro</option>
+                  </select>
+                </label>
+                {form.payment === 'cartoes' && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="grid gap-1 text-sm font-semibold">Tipo de cartão
+                      <select name="cardType" value={form.cardType} onChange={change} className={field}><option>Débito</option><option>Crédito</option></select>
+                    </label>
+                    <label className="grid gap-1 text-sm font-semibold">Bandeira
+                      <input name="cardBrand" value={form.cardBrand} onChange={change} required maxLength={40} className={field} />
+                    </label>
                   </div>
                 )}
-
-                {/* Pagamento - AGORA DISPONÍVEL PARA AMBOS OS TIPOS */}
-                <div>
-                  <label className="block font-semibold mb-2 text-gray-800">💳 Forma de Pagamento</label>
-                  <select 
-                    className="w-full p-3 border border-gray-300 rounded-lg focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    disabled={isSubmitting}
-                  >
-                    <option value="pix">PIX</option>
-                    <option value="cartoes">Cartão</option>
-                    <option value="dinheiro">Dinheiro</option>
-                  </select>
-
-                  {paymentMethod === 'cartoes' && (
-                    <div className="mt-3 space-y-3">
-                      <select 
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
-                        value={cardType}
-                        onChange={(e) => setCardType(e.target.value)}
-                        disabled={isSubmitting}
-                      >
-                        <option value="debito">Débito</option>
-                        <option value="credito">Crédito</option>
-                      </select>
-                      <input
-                        type="text"
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
-                        placeholder="Bandeira do cartão (Ex: Visa, Mastercard)"
-                        value={cardBrand}
-                        onChange={(e) => setCardBrand(e.target.value)}
-                        disabled={isSubmitting}
-                      />
-                    </div>
-                  )}
-
-                  {paymentMethod === 'dinheiro' && (
-                    <div className="mt-3">
-                      <input
-                        type="text"
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
-                        placeholder={deliveryType === 'entrega' ? "Troco para quanto? Ex: 50,00" : "Valor em dinheiro para pagamento"}
-                        value={changeFor}
-                        onChange={(e) => setChangeFor(e.target.value)}
-                        disabled={isSubmitting}
-                      />
-                      <p className="text-xs text-gray-600 mt-1">
-                        {deliveryType === 'entrega' 
-                          ? "Informe para quanto precisa de troco" 
-                          : "Informe o valor em dinheiro que irá pagar"}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Informações importantes */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <p className="font-semibold text-blue-800 text-sm">📱 Como funciona no celular:</p>
-                  <ul className="text-blue-700 text-xs mt-2 space-y-1">
-                    <li>• <strong>iPhone:</strong> Pode abrir automaticamente ou pedir para copiar</li>
-                    <li>• <strong>Android:</strong> Geralmente abre direto no WhatsApp</li>
-                    <li>• <strong>Número:</strong> (53) 9708-2320</li>
-                    <li>• Se não funcionar, use a opção "Copiar Mensagem" abaixo</li>
-                  </ul>
-                </div>
-              </div>
+                {form.payment === 'dinheiro' && (
+                  <label className="grid gap-1 text-sm font-semibold">Troco para
+                    <input name="changeFor" inputMode="decimal" value={form.changeFor} onChange={change} required maxLength={14} className={field} />
+                  </label>
+                )}
+              </fieldset>
             </>
-          )}
+          ) : <p>Seu carrinho está vazio.</p>}
         </div>
 
-        {/* Footer */}
-        {cart.length > 0 && (
-          <div className="p-6 border-t border-gray-200 bg-gray-50 space-y-3">
-            {!validFlavors && (
-              <p role="alert" className="text-sm font-bold text-red-700">
-                Cada Rodízio na caixa LB precisa de exatamente 6 sabores. Remova a caixa incompleta e adicione novamente.
-              </p>
-            )}
-            {/* Botão principal */}
-            <button
-              onClick={handleCheckout}
-              disabled={isSubmitting || !storeOpen || !validFlavors}
-              className="w-full bg-red-600 text-white py-4 rounded-lg font-semibold hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              {!storeOpen ? (
-                <>Pedidos disponíveis das 19h às 00h</>
-              ) : isSubmitting ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-                  Preparando Pedido...
-                </>
-              ) : (
-                <>
-                  📱 Enviar via WhatsApp
-                </>
+        <footer className="shrink-0 space-y-2 border-t border-stone-200 bg-stone-50 p-4 sm:px-6">
+          <p role="status" className="text-sm font-semibold text-red-800">{notice}</p>
+          {cart.length > 0 && (
+            <>
+              {!available && !completed && <p role="alert" className="text-sm text-red-800">{PRODUCT_UNAVAILABLE_MESSAGE}</p>}
+              {!validFlavors && <p role="alert" className="text-sm text-red-800">Selecione 6 sabores para cada caixa de rodízio.</p>}
+              {totals.discountCents > 0 && (
+                <p className="flex justify-between gap-2 text-sm text-red-800"><span>Desconto Black Friday</span><span>−{money(totals.discountCents)}</span></p>
               )}
-            </button>
-
-            {/* Botões alternativos */}
-            {showCopyMessage && (
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={handleCopyMessage}
-                  className="bg-green-600 text-white py-3 rounded-lg font-medium hover:bg-green-700 transition-colors flex items-center justify-center gap-2"
-                >
-                  📋 Copiar Mensagem
+              <p className="flex flex-wrap justify-between gap-2 text-lg font-extrabold tabular-nums"><span>Subtotal dos itens</span><span>{money(totals.totalCents)}</span></p>
+              {form.delivery === 'entrega' && <p className="text-sm text-stone-700">Frete a combinar com a loja.</p>}
+              {completed ? (
+                <button type="button" onClick={close} className="w-full rounded-lg border border-stone-400 py-3 font-bold">Voltar ao cardápio</button>
+              ) : (
+                <button type="submit" disabled={busy || !storeOpen || !validFlavors || !available}
+                  className="store-action min-h-12 w-full rounded-lg bg-red-700 px-3 py-2 font-bold text-white hover:bg-red-800 disabled:opacity-60">
+                  {!storeOpen ? 'Pedidos das 19h às 00h' : busy ? 'Validando pedido…' : needsReview ? 'Confirmar preço e abrir WhatsApp' : 'Enviar via WhatsApp'}
                 </button>
-                <button
-                  onClick={handleOpenWhatsAppManual}
-                  className="bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
-                >
-                  🔄 Tentar Novamente
-                </button>
-              </div>
-            )}
-
-            {/* Instruções */}
-            <div className="text-center">
-              <p className="text-xs text-gray-600">
-                Problemas? <strong>Copie a mensagem e cole no WhatsApp</strong>
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+              )}
+            </>
+          )}
+        </footer>
+      </form>
+    </dialog>
   );
-};
-
-export default CartModal;
+}

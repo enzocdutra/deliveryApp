@@ -1,9 +1,19 @@
 import pool from "../config/db.js";
 
-export const getAll = async () => {
-  const result = await pool.query("SELECT * FROM produtos ORDER BY id DESC");
+export const getAll = async ({ imageUrls = false } = {}) => {
+  const fields = imageUrls ? `id, nome, descricao, preco, categoria, ativo,
+    CASE WHEN imagem LIKE 'data:image%' THEN NULL ELSE imagem END AS imagem,
+    CASE WHEN imagem LIKE 'data:image%' THEN md5(imagem) END AS image_version` : '*';
+  const result = await pool.query(`SELECT ${fields} FROM produtos ORDER BY id DESC`);
   return result.rows;
 };
+
+export async function getImage(id) {
+  const { rows: [product] } = await pool.query(
+    'SELECT imagem, md5(imagem) AS version FROM produtos WHERE id = $1', [id],
+  );
+  return product;
+}
 
 export const getById = async (id) => {
   const result = await pool.query("SELECT * FROM produtos WHERE id = $1", [id]);

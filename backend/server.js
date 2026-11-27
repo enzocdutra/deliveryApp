@@ -1,16 +1,13 @@
 import express from "express";
 import cors from "cors";
-import { fileURLToPath } from "url";
-import path from "path";
 import productRoutes from "./routes/productRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import promotionRoutes from "./routes/promotionRoutes.js";
+import orderRoutes from "./routes/orderRoutes.js";
 import dotenv from "dotenv";
 import { setupDatabase } from './config/db.js';
 
 dotenv.config();
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const app = express();
 
@@ -25,6 +22,8 @@ app.get("/", (req, res) => {
 
 app.use("/produtos", productRoutes);
 app.use("/auth", authRoutes);
+app.use("/promocoes", promotionRoutes);
+app.use("/pedidos", orderRoutes);
 
 // ⚡ AGUARDA O SETUP DO BANCO ANTES DE INICIAR O SERVIDOR
 async function startServer() {

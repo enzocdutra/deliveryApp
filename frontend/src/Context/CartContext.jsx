@@ -1,54 +1,41 @@
-// CartContext.jsx
-import React, { createContext, useState } from 'react';
+import { useState } from 'react';
 import { isStoreOpen } from '../lib/store-hours';
 import { flavorKey, hasValidRodizioFlavors } from '../lib/rodizio';
+import { isProductAvailable } from '../lib/product-availability';
 
-export const CartContext = createContext();
+import { CartContext } from './cart';
 
-export const CartProvider = ({ children }) => {
+const extrasKey = (item) => item.extras.map(extra => extra.id).sort((a, b) => a - b).join(',');
+
+export function CartProvider({ children }) {
   const [cart, setCart] = useState([]);
 
-  const addItemToCart = (item) => {
-    if (!isStoreOpen() || !hasValidRodizioFlavors(item)) {
-      return false;
-    }
-
-    setCart(prevCart => {
-      const existingItem = prevCart.find(
-        i => i.name === item.name &&
-             i.extrasTotal === item.extrasTotal &&
-             i.comments === item.comments &&
-             flavorKey(i) === flavorKey(item)
-      );
-      if (existingItem) {
-        return prevCart.map(i => 
-          i.name === item.name &&
-          i.extrasTotal === item.extrasTotal &&
-          i.comments === item.comments &&
-          flavorKey(i) === flavorKey(item)
-            ? { ...i, quantity: i.quantity + item.quantity, finalPrice: i.finalPrice + item.finalPrice }
-            : i
-        );
-      }
-      return [...prevCart, item];
+  function addItemToCart(item) {
+    if (!isStoreOpen() || !isProductAvailable(item) || !hasValidRodizioFlavors(item)) return false;
+    const cartId = crypto.randomUUID();
+    setCart(previous => {
+      const existing = previous.find(line => line.productId === item.productId
+        && line.unitCents === item.unitCents
+        && line.pricing.promotionVersion === item.pricing.promotionVersion
+        && line.comments === item.comments && extrasKey(line) === extrasKey(item) && flavorKey(line) === flavorKey(item)
+        && line.quantity + item.quantity <= 99);
+      if (!existing) return [...previous, { ...item, cartId }];
+      return previous.map(line => line.cartId === existing.cartId ? {
+        ...line,
+        quantity: line.quantity + item.quantity,
+        lineCents: line.lineCents + item.lineCents,
+        discountCents: line.discountCents + item.discountCents,
+      } : line);
     });
-
     return true;
-  };
+  }
 
-  // ✅ Adicione essa função, caso não exista:
-  const removeItemFromCart = (name, extrasTotal, comments, flavors = []) => {
-    setCart((prevCart) => prevCart.filter(
-      (item) => !(item.name === name && item.extrasTotal === extrasTotal && item.comments === comments
-        && flavorKey(item) === flavorKey({ flavors }))
-    ));
-  };
-
+  const removeItemFromCart = (cartId) => setCart(previous => previous.filter(item => item.cartId !== cartId));
   const clearCart = () => setCart([]);
 
   return (
-    <CartContext.Provider value={{ cart, setCart, addItemToCart, removeItemFromCart, clearCart }}>
+    <CartContext.Provider value={{ cart, addItemToCart, removeItemFromCart, clearCart }}>
       {children}
     </CartContext.Provider>
   );
-};
+}

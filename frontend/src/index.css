@@ -1,1 +1,22 @@
 @import "tailwindcss";
+
+:focus-visible {
+  outline: 2px solid #b45309;
+  outline-offset: 3px;
+}
+
+.store-dialog::backdrop {
+  background: rgb(28 25 23 / 74%);
+}
+
+body:has(.store-dialog[open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-dialog *, [data-storefront] * {
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

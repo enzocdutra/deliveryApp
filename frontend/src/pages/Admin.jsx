@@ -1,172 +1,45 @@
-import React, { useState } from "react";
-import {
-  FaBox,
-  FaUsers,
-  FaSignOutAlt,
-  FaBars,
-  FaPlus,
-  FaChevronDown,
-  FaChevronRight,
-  FaList
-} from "react-icons/fa";
-import { Link, Outlet, useNavigate } from "react-router-dom";
+import { useState } from 'react';
+import { FaBars, FaBox, FaPlus, FaSignOutAlt, FaTags } from 'react-icons/fa';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+
+const sections = [
+  { to: '/admin/products', label: 'Todos os produtos', Icon: FaBox },
+  { to: '/admin/products/create', label: 'Criar produto', Icon: FaPlus },
+  { to: '/admin/promocoes', label: 'Promoções', Icon: FaTags },
+];
 
 export default function Admin() {
-  const [isOpen, setIsOpen] = useState(true);
-  const [openSubmenus, setOpenSubmenus] = useState({
-    products: false,
-    users: false,
-  });
-
+  const [expanded, setExpanded] = useState(true);
   const navigate = useNavigate();
 
-  const toggleSubmenu = (menu) => {
-    setOpenSubmenus({
-      ...openSubmenus,
-      [menu]: !openSubmenus[menu],
-    });
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem("token"); // remove o token salvo
-    navigate("/login"); // redireciona para login
-  };
-
   return (
-    <div className="w-full h-screen flex bg-gray-100 overflow-hidden">
-      {/* Sidebar */}
-      <aside
-        className={`${
-          isOpen ? "w-64" : "w-20"
-        } bg-gradient-to-br from-[#441704] to-[#b34b0a] text-white flex flex-col transition-all duration-300 h-screen`}
-      >
-        {/* Header do Sidebar */}
-        <div className="p-6 text-2xl font-bold border-b border-white/20 flex items-center justify-between flex-shrink-0">
-          {isOpen && <span>Admin Panel</span>}
-          <button
-            onClick={() => setIsOpen(!isOpen)}
-            className="text-white hover:text-gray-200 text-xl"
-          >
-            <FaBars />
+    <div className="flex min-h-dvh w-full flex-col bg-stone-100 sm:flex-row">
+      <aside className={`shrink-0 bg-[#441704] text-white ${expanded ? 'sm:w-56' : 'sm:w-16'}`}>
+        <div className="flex items-center justify-between gap-2 border-b border-white/25 p-3 sm:p-4">
+          <span className={expanded ? 'font-bold' : 'font-bold sm:sr-only'}>La Burguer</span>
+          <button type="button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}
+            aria-label={expanded ? 'Recolher navegação' : 'Expandir navegação'}
+            className="hidden size-9 place-items-center rounded hover:bg-white/15 sm:grid">
+            <FaBars aria-hidden="true" />
           </button>
         </div>
-
-        {/* Menu - Área scrollable */}
-        <nav className="flex-1 overflow-y-auto">
-          <ul className="space-y-3 p-4">
-            {/* Produtos */}
-            <li>
-              <div
-                className="flex items-center justify-between p-2 hover:bg-white/20 rounded-lg cursor-pointer"
-                onClick={() => toggleSubmenu("products")}
-              >
-                <div className="flex items-center gap-3">
-                  <FaBox />
-                  {isOpen && <span>Produtos</span>}
-                </div>
-                {isOpen &&
-                  (openSubmenus.products ? (
-                    <FaChevronDown size={14} />
-                  ) : (
-                    <FaChevronRight size={14} />
-                  ))}
-              </div>
-
-              {/* Submenu de Produtos */}
-              {isOpen && openSubmenus.products && (
-                <ul className="ml-8 mt-2 space-y-2 border-l border-white/20 pl-3">
-                  <li>
-                    <Link
-                      to="/admin/products"
-                      className="flex items-center gap-2 p-1 hover:bg-white/20 rounded transition-colors"
-                    >
-                      <FaList size={12} />
-                      <span>Todos os Produtos</span>
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="products/create"
-                      className="flex items-center gap-2 p-1 hover:bg-white/20 rounded transition-colors"
-                    >
-                      <FaPlus size={12} />
-                      <span>Criar</span>
-                    </Link>
-                  </li>
-                </ul>
-              )}
-            </li>
-
-            {/* Usuários (exemplo adicional) */}
-            {/* <li>
-              <div
-                className="flex items-center justify-between p-2 hover:bg-white/20 rounded-lg cursor-pointer"
-                onClick={() => toggleSubmenu("users")}
-              >
-                <div className="flex items-center gap-3">
-                  <FaUsers />
-                  {isOpen && <span>Usuários</span>}
-                </div>
-                {isOpen &&
-                  (openSubmenus.users ? (
-                    <FaChevronDown size={14} />
-                  ) : (
-                    <FaChevronRight size={14} />
-                  ))}
-              </div>
-
-              {isOpen && openSubmenus.users && (
-                <ul className="ml-8 mt-2 space-y-2 border-l border-white/20 pl-3">
-                  <li>
-                    <Link
-                      to="/admin/users"
-                      className="flex items-center gap-2 p-1 hover:bg-white/20 rounded transition-colors"
-                    >
-                      <FaList size={12} />
-                      <span>Todos os Usuários</span>
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="users/create"
-                      className="flex items-center gap-2 p-1 hover:bg-white/20 rounded transition-colors"
-                    >
-                      <FaPlus size={12} />
-                      <span>Criar</span>
-                    </Link>
-                  </li>
-                </ul>
-              )}
-            </li> */}
-          </ul>
+        <nav aria-label="Painel da loja" className="flex flex-wrap gap-1 p-2 sm:flex-col">
+          {sections.map(section => (
+            <NavLink key={section.to} to={section.to} end aria-label={section.label}
+              className={({ isActive }) => `flex min-h-11 items-center gap-2 rounded px-2 text-sm font-bold hover:bg-white/15 ${isActive ? 'bg-white/20' : ''}`}>
+              <section.Icon aria-hidden="true" />
+              <span className={expanded ? 'hidden sm:inline' : 'hidden'}>{section.label}</span>
+            </NavLink>
+          ))}
+          <button type="button" onClick={() => { localStorage.removeItem('token'); navigate('/login'); }} aria-label="Sair"
+            className="ml-auto flex min-h-11 items-center gap-2 rounded px-2 text-sm font-bold hover:bg-white/15 sm:ml-0">
+            <FaSignOutAlt aria-hidden="true" /><span className={expanded ? 'hidden sm:inline' : 'hidden'}>Sair</span>
+          </button>
         </nav>
-
-        {/* Footer do Sidebar - fixo na parte inferior */}
-        <div className="p-4 border-t border-white/20 flex-shrink-0">
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 w-full text-left hover:text-red-300 transition-colors p-2 rounded-lg hover:bg-white/10"
-          >
-            <FaSignOutAlt /> 
-            {isOpen && <span>Sair</span>}
-          </button>
-        </div>
       </aside>
-
-      {/* Conteúdo principal */}
-      <main className="flex-1 flex flex-col min-h-0">
-        {/* Header */}
-        <header className="w-full bg-white shadow px-6 py-4 flex justify-between items-center flex-shrink-0">
-          <div className="flex items-center gap-4">
-            <h1 className="text-xl font-semibold text-gray-700">Dashboard</h1>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-600">Bem-vindo, Admin</span>
-          </div>
-        </header>
-
-        {/* Área de conteúdo - scrollable */}
-        <section className="flex-1 overflow-y-auto p-6">
+      <main className="min-w-0 flex-1">
+        <header className="border-b border-stone-200 bg-white px-4 py-3 font-semibold text-stone-800 sm:px-6">Painel da loja</header>
+        <section className="p-4 sm:p-6">
           <Outlet />
         </section>
       </main>

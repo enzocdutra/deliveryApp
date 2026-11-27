@@ -1,51 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { AlertCircle, Check, Minus, Plus, X } from 'lucide-react';
 import { getClosedStoreMessage } from '../lib/store-hours';
 import { isRodizio, rodizioFlavors, REQUIRED_FLAVORS } from '../lib/rodizio';
-
-const extrasOptions = {
-  Proteinas: [
-    { id: 1, name: 'Adicional de bife bovino', price: 14 },
-    { id: 2, name: 'Adicional de bife de frango', price: 12 },
-    { id: 3, name: 'Bacon', price: 8 },
-    { id: 4, name: 'Lombo canadense', price: 4 },
-  ],
-  Queijos: [
-    { id: 5, name: 'Adicional de mussarela', price: 5 },
-    { id: 6, name: 'Cheddar fatia', price: 5 },
-    { id: 7, name: 'Adicional provolone', price: 5 },
-    { id: 8, name: 'Cheddar cremoso', price: 5 },
-    { id: 9, name: 'Adicional catupiry', price: 5 },
-  ],
-  Molhos: [
-    { id: 10, name: 'Barbecue', price: 4 },
-    { id: 11, name: 'Geleia de pimenta', price: 6 },
-    { id: 12, name: 'Geleia de abacaxi com pimenta', price: 6 },
-    { id: 13, name: 'Geleia de morango com pimenta', price: 6 },
-    { id: 14, name: 'Geleia de uva com vinho', price: 6 },
-    { id: 15, name: 'Geleia de maracuja com pimenta', price: 6 },
-    { id: 30, name: 'Pote de maionese', price: 3 },
-  ],
-  Vegetais: [
-    { id: 16, name: 'Pickles', price: 3 },
-    { id: 17, name: 'Cebola roxa crua', price: 5 },
-    { id: 18, name: 'Cebola roxa caramelizada', price: 5 },
-    { id: 19, name: 'Tomate', price: 4 },
-    { id: 20, name: 'Alface', price: 3 },
-    { id: 21, name: 'Pimentões', price: 4 },
-    { id: 22, name: 'Rucula', price: 3 },
-  ],
-  'Extras especiais': [
-    { id: 23, name: 'Aneis de cebola', price: 5 },
-    { id: 24, name: 'Doritos', price: 5 },
-    { id: 25, name: 'Abacaxi caramelizado', price: 5 },
-    { id: 26, name: 'Figo caramelizado', price: 5 },
-    { id: 27, name: 'Pessego', price: 4 },
-    { id: 28, name: 'Nutella', price: 5 },
-    { id: 29, name: 'Doce de leite', price: 3 },
-  ],
-};
+import { isProductAvailable } from '../lib/product-availability';
+import { centsFromPrice, money } from '../lib/pricing';
+import { ProductPrice } from './ProductPrice';
+import { useStoreDialog } from '../hooks/useStoreDialog';
 
 const hamburgerCategories = ['Normais', 'Duplos', 'Camarao', 'Agridoce', 'AgridoceGeleia'];
 const maxHamburgerExtras = 3;
@@ -53,7 +14,9 @@ const mayonnaiseExtraId = 30;
 
 const ItemModal = ({
   itemTitle,
-  itemPrice,
+  productId,
+  pricing,
+  extraOptions,
   itemImage,
   itemDescription,
   itemCategory,
@@ -69,23 +32,10 @@ const ItemModal = ({
   const isRodizioBox = isRodizio(itemTitle);
   const flavorsComplete = !isRodizioBox || selectedFlavors.length === REQUIRED_FLAVORS;
 
-  const numericPrice = useMemo(() => {
-    if (typeof itemPrice === 'string') {
-      return Number(itemPrice.replace(',', '.')) || 0;
-    }
-
-    return Number(itemPrice) || 0;
-  }, [itemPrice]);
-
-  const extrasTotal = useMemo(
-    () => selectedExtras.reduce((acc, extra) => acc + extra.price, 0),
-    [selectedExtras],
-  );
-
-  const finalPrice = useMemo(
-    () => (numericPrice + extrasTotal) * quantity,
-    [numericPrice, extrasTotal, quantity],
-  );
+  const dialog = useStoreDialog(true);
+  const extrasCents = selectedExtras.reduce((sum, extra) => sum + centsFromPrice(extra.price), 0);
+  const unitCents = pricing.finalCents + extrasCents;
+  const lineCents = unitCents * quantity;
 
   const isHamburger = !isRodizioBox && hamburgerCategories.includes(itemCategory);
   const selectedHamburgerExtrasCount = selectedExtras.filter(
@@ -111,49 +61,50 @@ const ItemModal = ({
   };
 
   const handleConfirm = () => {
-    if (!storeOpen || !flavorsComplete) return;
+    if (!storeOpen || !flavorsComplete || pricing.finalCents === null || !isProductAvailable({ name: itemTitle })) return;
 
     onConfirm({
       name: itemTitle,
       flavors: isRodizioBox ? selectedFlavors : [],
-      price: numericPrice,
+      productId,
+      pricing,
+      unitCents,
       quantity,
-      comments: comments.trim() === '' ? 'Nenhuma observacao' : comments,
-      description: itemDescription,
-      itemImage,
+      comments: comments.trim(),
       extras: selectedExtras,
-      extrasTotal,
-      finalPrice: Number(finalPrice.toFixed(2)),
+      lineCents,
+      discountCents: pricing.discountCents * quantity,
     });
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5">
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="relative min-h-44 bg-stone-950 sm:min-h-56">
+    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); onClose(); }} aria-labelledby="item-title"
+      className="store-dialog store-item m-auto w-[calc(100%-1.5rem)] max-w-2xl rounded-xl bg-white">
+      <div className="flex max-h-[min(92dvh,56rem)] flex-col overflow-hidden">
+        <div className="store-item-image relative h-40 shrink-0 bg-stone-950 sm:h-56">
           {itemImage && (
             <img
               src={itemImage}
-              alt={itemTitle}
-              className="absolute inset-0 h-full w-full object-cover opacity-90"
+              alt="" width="600" height="225"
+              onError={(event) => { event.currentTarget.hidden = true; }}
+              className="absolute inset-0 h-full w-full object-cover"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20" />
           <button
             type="button"
             onClick={onClose}
-            className="absolute right-3 top-3 rounded-full bg-white/95 p-2 text-stone-950 shadow-lg transition hover:bg-amber-100"
+            className="absolute right-3 top-3 grid size-11 place-items-center rounded-lg bg-white text-stone-950 hover:bg-amber-100"
             aria-label="Fechar"
           >
             <X size={20} />
           </button>
-          <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6">
-            <h2 className="line-clamp-2 text-2xl font-black text-white sm:text-3xl">{itemTitle}</h2>
-            <p className="mt-1 text-2xl font-black text-amber-300">R$ {finalPrice.toFixed(2)}</p>
-          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+          <div className="mb-4">
+            <h2 id="item-title" className="break-words text-2xl font-black text-stone-950 sm:text-3xl">{itemTitle}</h2>
+            <ProductPrice pricing={pricing} className="mt-2 text-stone-950" showBadge />
+          </div>
           {itemDescription && (
             <p className="mb-5 text-sm leading-6 text-stone-600 sm:text-base">{itemDescription}</p>
           )}
@@ -199,7 +150,7 @@ const ItemModal = ({
             </fieldset>
           )}
 
-          {isHamburger && (
+          {isHamburger && Object.keys(extraOptions).length > 0 && (
             <div className="mb-6">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="text-lg font-black text-stone-950">Adicionais</h3>
@@ -216,7 +167,7 @@ const ItemModal = ({
               )}
 
               <div className="space-y-4">
-                {Object.entries(extrasOptions).map(([category, extras]) => (
+                {Object.entries(extraOptions).map(([category, extras]) => (
                   <div key={category}>
                     <h4 className="mb-2 text-xs font-black uppercase tracking-wide text-stone-500">{category}</h4>
                     <div className="grid gap-2">
@@ -251,7 +202,7 @@ const ItemModal = ({
                               {isSelected && <Check size={13} />}
                             </span>
                             <span className="flex-1 text-sm font-semibold text-stone-800">{extra.name}</span>
-                            <span className="text-sm font-black text-red-600">+R$ {extra.price.toFixed(2)}</span>
+                            <span className="text-sm font-black text-red-700">+{money(centsFromPrice(extra.price))}</span>
                           </label>
                         );
                       })}
@@ -277,7 +228,8 @@ const ItemModal = ({
               <span className="min-w-12 text-center text-2xl font-black text-stone-950">{quantity}</span>
               <button
                 type="button"
-                onClick={() => setQuantity((value) => value + 1)}
+                onClick={() => setQuantity((value) => Math.min(99, value + 1))}
+                disabled={quantity >= 99}
                 className="rounded-full bg-stone-100 p-3 transition hover:bg-stone-200"
                 aria-label="Aumentar quantidade"
               >
@@ -287,8 +239,8 @@ const ItemModal = ({
           </div>
 
           <div>
-            <label className="mb-2 block text-lg font-black text-stone-950">Observacoes</label>
-            <textarea
+            <label htmlFor="item-comments" className="mb-2 block text-lg font-black text-stone-950">Observações</label>
+            <textarea id="item-comments" maxLength={240}
               className="w-full resize-none rounded-xl border border-stone-200 p-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100"
               rows={3}
               value={comments}
@@ -298,20 +250,20 @@ const ItemModal = ({
           </div>
         </div>
 
-        <div className="border-t border-stone-200 bg-stone-50 p-4 sm:p-5">
+        <div className="shrink-0 border-t border-stone-200 bg-stone-50 p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-stone-500">Total</p>
-              <p className="text-2xl font-black text-stone-950">R$ {finalPrice.toFixed(2)}</p>
-              {extrasTotal > 0 && (
-                <p className="text-xs font-semibold text-stone-500">Inclui R$ {extrasTotal.toFixed(2)} em adicionais</p>
+              <p className="text-2xl font-black text-stone-950">{pricing.finalCents === null ? 'Indisponível' : money(lineCents)}</p>
+              {extrasCents > 0 && (
+                <p className="text-xs font-semibold text-stone-600">Inclui {money(extrasCents * quantity)} em adicionais</p>
               )}
             </div>
 
             <button
               type="button"
               onClick={handleConfirm}
-              disabled={!storeOpen || !flavorsComplete}
+              disabled={!storeOpen || !flavorsComplete || pricing.finalCents === null}
               className={`min-h-12 rounded-full px-6 py-3 text-base font-black transition sm:min-w-56 ${
                 storeOpen && flavorsComplete
                   ? 'bg-red-600 text-white shadow-lg hover:bg-red-700 active:scale-95'
@@ -323,13 +275,15 @@ const ItemModal = ({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
 
 ItemModal.propTypes = {
   itemTitle: PropTypes.string.isRequired,
-  itemPrice: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  productId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  pricing: PropTypes.object.isRequired,
+  extraOptions: PropTypes.object.isRequired,
   itemImage: PropTypes.string,
   itemDescription: PropTypes.string,
   itemCategory: PropTypes.string,

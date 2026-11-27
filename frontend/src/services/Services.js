@@ -1,10 +1,27 @@
 import axios from "axios";
 
 // URL do backend
-const API_URL = "https://backend-production-c06b.up.railway.app"; 
+const API_URL = (import.meta.env.VITE_API_URL || "https://backend-production-c06b.up.railway.app").replace(/\/$/, "");
 
 // Função para pegar o token salvo
 const getToken = () => localStorage.getItem("token");
+const operatorHeaders = () => ({ Authorization: `Bearer ${getToken()}` });
+
+export const getCampaign = async (signal) =>
+  (await axios.get(`${API_URL}/promocoes`, { signal, timeout: 10000 })).data;
+export const campaignBannerUrl = (size, version) => `${API_URL}/promocoes/banner/${size}?v=${version}`;
+export const getCampaignAdmin = async () =>
+  (await axios.get(`${API_URL}/promocoes/admin`, { headers: operatorHeaders() })).data;
+export const previewCampaign = async (settings, signal) =>
+  (await axios.post(`${API_URL}/promocoes/admin/preview`, settings, { headers: operatorHeaders(), signal })).data;
+export const saveCampaign = async (settings) =>
+  (await axios.put(`${API_URL}/promocoes/admin`, settings, { headers: operatorHeaders() })).data;
+export const quoteOrder = async (lines, signal) =>
+  (await axios.post(`${API_URL}/pedidos/cotacao`, { lines }, { timeout: 10000, signal })).data;
+export const prepareOrder = async (body) =>
+  (await axios.post(`${API_URL}/pedidos/preparar`, body, { timeout: 10000 })).data;
+export const getOrderReference = async (reference) =>
+  (await axios.get(`${API_URL}/pedidos/referencia/${encodeURIComponent(reference)}`, { headers: operatorHeaders() })).data;
 
 // ================== AUTH ==================
 
@@ -31,11 +48,22 @@ export const verifyToken = async (token) => {
 // ================== PRODUTOS ==================
 
 // Listar produtos
-export const getProdutos = async () => {
+export const getProdutos = async (signal) => {
   const response = await axios.get(`${API_URL}/produtos/`, {
-    headers: { Authorization: `Bearer ${getToken()}` },
+    signal,
+    timeout: 20000,
   });
   return response.data;
+};
+
+export const getCardapio = async (signal) => {
+  const { data } = await axios.get(`${API_URL}/produtos/`, {
+    params: { visual: 'urls' }, signal, timeout: 15000,
+  });
+  return data.map(product => ({
+    ...product,
+    imagem: product.imagem?.startsWith('/produtos/') ? `${API_URL}${product.imagem}` : product.imagem,
+  }));
 };
 
 // Buscar produto por ID

@@ -4,12 +4,13 @@ export const STORE_HOURS = {
   label: '19h às 00h',
 };
 
-export function isStoreOpen(date = new Date()) {
-  const currentMinutes = date.getHours() * 60 + date.getMinutes();
-  const openMinutes = STORE_HOURS.openHour * 60;
-  const closeMinutes = STORE_HOURS.closeHour * 60;
+const storeClock = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23',
+});
 
-  return currentMinutes >= openMinutes && currentMinutes < closeMinutes;
+export function isStoreOpen(date = new Date()) {
+  const hour = Number(storeClock.format(date));
+  return hour >= STORE_HOURS.openHour && hour < STORE_HOURS.closeHour;
 }
 
 export function getStoreStatusMessage(date = new Date()) {

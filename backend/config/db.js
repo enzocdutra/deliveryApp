@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { randomBytes } from 'node:crypto';
 import dotenv from 'dotenv';
 
 dotenv.config(); // ⚡ carrega .env antes de usar pool
@@ -37,15 +38,35 @@ export async function setupDatabase() {
       )
     `);
 
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS black_friday_campaign (
+        id integer PRIMARY KEY CHECK (id = 1),
+        version integer NOT NULL DEFAULT 0,
+        settings jsonb NOT NULL DEFAULT '{}',
+        quote_secret text NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS black_friday_changes (
+        version integer PRIMARY KEY,
+        operator_id integer NOT NULL,
+        changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        settings jsonb NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS whatsapp_order_handoffs (
+        id uuid PRIMARY KEY,
+        prepared_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        quote_token text NOT NULL,
+        snapshot jsonb NOT NULL
+      )
+    `);
+    await pool.query(
+      'INSERT INTO black_friday_campaign (id, quote_secret) VALUES (1, $1) ON CONFLICT DO NOTHING',
+      [randomBytes(32).toString('hex')],
+    );
+
     console.log('✅ Tabelas criadas/verificadas com sucesso!');
   } catch (error) {
-    console.error('❌ Erro ao criar tabelas:', error);
+    throw new Error('Erro ao configurar tabelas.', { cause: error });
   }
 }
-
-// Teste de conexão
-pool.connect()
-  .then(() => console.log('✅ Conectado ao PostgreSQL local com sucesso!'))
-  .catch(err => console.error('❌ Erro ao conectar no PostgreSQL:', err));
 
 export default pool;
