@@ -12,7 +12,7 @@ const flavorIds = new Set([
 ]);
 
 export const fallbackRodizio = {
-  id: 'rodizio-na-caixa-lb', nome: 'Rodízio na caixa LB', categoria: 'Combos', preco: '140.00',
+  id: 'rodizio-na-caixa-lb', nome: 'Rodízio na caixa LB', categoria: 'Combos', preco: '150.00',
 };
 export const isRodizio = (product) => categoryKey(product.nome) === 'rodizio na caixa lb';
 export const isOpen = (now) => Number(timeFormat.format(now)) >= 19;

@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import dotenv from 'dotenv';
 
 dotenv.config(); // ⚡ carrega .env antes de usar pool
@@ -62,6 +63,9 @@ export async function setupDatabase() {
       'INSERT INTO black_friday_campaign (id, quote_secret) VALUES (1, $1) ON CONFLICT DO NOTHING',
       [randomBytes(32).toString('hex')],
     );
+
+    const catalogPrices = await readFile(new URL('../migrations/2026-12-03-cardapio.sql', import.meta.url), 'utf8');
+    await pool.query(catalogPrices);
 
     console.log('✅ Tabelas criadas/verificadas com sucesso!');
   } catch (error) {

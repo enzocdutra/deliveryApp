@@ -2,7 +2,7 @@ import { menuCategories } from '../lib/menu-categories';
 import { STORE_HOURS } from '../lib/store-hours';
 import CurvedMenu from './ui/curved-menu';
 
-const categoryItems = menuCategories.map(({ title, anchor }) => ({ label: title, to: `/#${anchor}` }));
+const categoryItems = menuCategories.map(({ title, anchor, icon }) => ({ label: title, to: `/#${anchor}`, icon }));
 
 export default function StoreNavigation({ campaign }) {
   const items = [

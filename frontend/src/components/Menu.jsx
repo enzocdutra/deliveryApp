@@ -15,7 +15,7 @@ const rodizioProduct = {
   id: 'rodizio-na-caixa-lb',
   nome: RODIZIO_NAME,
   descricao: '12 mini hambúrgueres e porção de fritas. Disponível de segunda a sexta-feira. Escolha 6 sabores diferentes. Somente entrega ou retirada.',
-  preco: 140,
+  preco: 150,
   imagem: rodizioImage,
   categoria: 'Combos',
 };
@@ -152,13 +152,19 @@ export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, 
         <div className="space-y-10 sm:space-y-14">
           {visible.map(group => (
             <section key={group.anchor} id={group.anchor} className="store-category scroll-mt-6" aria-labelledby={`${group.anchor}-title`}>
-              <h2 id={`${group.anchor}-title`} tabIndex={-1} className="mb-4 scroll-mt-6 text-2xl font-extrabold sm:text-3xl">{group.title}</h2>
+              <h2 id={`${group.anchor}-title`} tabIndex={-1} className="mb-4 flex items-baseline gap-2 scroll-mt-6 text-2xl font-extrabold sm:text-3xl">
+                {group.icon && <span aria-hidden="true">{group.icon}</span>}
+                {group.title}
+              </h2>
               <ProductGrid products={group.products} onSelect={onSelect} storeOpen={storeOpen} campaign={campaign} />
             </section>
           ))}
           {emptyDestination && (
             <section id={emptyDestination.anchor} className="store-category scroll-mt-6" aria-labelledby={destinationId}>
-              <h2 id={destinationId} tabIndex={-1} className="mb-4 scroll-mt-6 text-2xl font-extrabold sm:text-3xl">{emptyDestination.title}</h2>
+              <h2 id={destinationId} tabIndex={-1} className="mb-4 flex items-baseline gap-2 scroll-mt-6 text-2xl font-extrabold sm:text-3xl">
+                <span aria-hidden="true">{emptyDestination.icon}</span>
+                {emptyDestination.title}
+              </h2>
               <p>Não há itens disponíveis nesta categoria no momento.</p>
             </section>
           )}

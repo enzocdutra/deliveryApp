@@ -131,6 +131,7 @@ dialog.curved-menu.store-dialog {
   display: flex;
   min-height: 2.75rem;
   align-items: center;
+  gap: .5rem;
   border-bottom: 1px solid var(--menu-line);
   padding-block: .35rem;
   overflow-wrap: anywhere;

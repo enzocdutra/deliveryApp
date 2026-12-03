@@ -66,8 +66,13 @@ export default function CurvedMenu({ items, categoryItems = [], footer }) {
                 <section className="curved-menu-categories" aria-labelledby={categoriesId}>
                   <h3 id={categoriesId}>Categorias do cardápio</h3>
                   <ul>
-                    {categoryItems.map(({ label, to }) => (
-                      <li key={to}><Link to={to} onClick={followLink}>{label}</Link></li>
+                    {categoryItems.map(({ label, to, icon }) => (
+                      <li key={to}>
+                        <Link to={to} onClick={followLink}>
+                          {icon && <span aria-hidden="true">{icon}</span>}
+                          <span>{label}</span>
+                        </Link>
+                      </li>
                     ))}
                   </ul>
                 </section>

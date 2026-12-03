@@ -62,9 +62,9 @@ test('cotação inclui extras integrais, quantidades e expira na fronteira', () 
   const lines = parseCart([{ productId: 1, quantity: 2, extraIds: [30], price: 0 }, { productId: 2, quantity: 1 }]);
   const snapshot = priceCart(lines, [food, soda], campaign, end - 1000);
   assert.equal(snapshot.lines[0].pricing.finalCents * 2, 10782);
-  assert.equal(snapshot.lines[0].lineCents, 11382);
+  assert.equal(snapshot.lines[0].lineCents, 11582);
   assert.equal(snapshot.lines[1].lineCents, 3000);
-  assert.equal(snapshot.totalCents, 14382);
+  assert.equal(snapshot.totalCents, 14582);
   assert.equal(snapshot.discountCents, 1198);
   const quote = issueQuote(snapshot, campaign, end - 1000);
   assert.equal(quote.expiresAtMs, end);

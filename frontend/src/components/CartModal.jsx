@@ -14,31 +14,36 @@ const field = 'w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 p
 function orderMessage(order, cart, form) {
   const items = order.lines.map((line, index) => {
     const parts = [
-      `*${line.name}*`,
-      `${line.quantity} × ${money(line.unitCents)} = *${money(line.lineCents)}*`,
+      `🍔 *${line.name}*`,
+      `📦 Quantidade: *${line.quantity}*`,
+      `💰 Valor: *${money(line.lineCents)}*`,
     ];
     if (line.discountCents) parts.push(`Desconto Black Friday: ${money(line.discountCents)}`);
-    if (line.flavors.length) parts.push(`Sabores: ${flavorNames(line.flavors).join(', ')}`);
-    if (line.extras.length) parts.push(`Adicionais: ${line.extras.map(extra => `${extra.name} (+${money(centsFromPrice(extra.price))})`).join(', ')}`);
-    if (cart[index].comments) parts.push(`Observações: ${cart[index].comments}`);
+    if (line.flavors.length) parts.push(`*Sabores: ${flavorNames(line.flavors).join(', ')}*`);
+    if (line.extras.length) {
+      parts.push('*➕ Adicionais:*', ...line.extras.map(extra => `*• ${extra.name} (+${money(centsFromPrice(extra.price))})*`));
+    }
+    if (cart[index].comments) parts.push(`📝 *Observações: ${cart[index].comments}*`);
+    parts.push('────────────────────');
     return parts.join('\n');
   });
+  const address = [form.address, form.neighborhood].filter(Boolean).join(', ');
   const delivery = form.delivery === 'entrega'
-    ? `Entrega: ${[form.address, form.neighborhood, form.complement].filter(Boolean).join(', ')}\nFrete a combinar com a loja.`
-    : 'Retirada no local: Av. Presidente Vargas 24';
+    ? `📍 Entrega: ${address}${form.complement ? ` - ${form.complement}` : ''}\nFrete a combinar com a loja.`
+    : '🏠 Retirada no local - Av. Presidente Vargas 24';
   const payment = {
-    pix: 'PIX',
-    cartoes: `Cartão ${form.cardType} (${form.cardBrand})`,
-    dinheiro: `Dinheiro, troco para R$ ${form.changeFor}`,
+    pix: '💳 Pagamento: PIX',
+    cartoes: `💳 Pagamento: Cartão ${form.cardType} (${form.cardBrand})`,
+    dinheiro: `💵 Pagamento: Dinheiro - Troco para R$ ${form.changeFor}`,
   };
   return [
-    `*PEDIDO — ${dateFormat.format(new Date(order.preparedAt))}*`,
-    `Referência: ${order.reference}`,
-    ...items,
-    `*Subtotal dos itens: ${money(order.totalCents)}*`,
-    `Cliente: ${form.clientName}`,
+    `📢 *NOVO PEDIDO - ${dateFormat.format(new Date(order.preparedAt))}* 📢`,
+    `🍽️ Pedido:\n${items.join('\n\n')}`,
+    `*🧾 Total: ${money(order.totalCents)}*`,
+    `🙍‍♂️ Cliente: ${form.clientName}`,
     delivery,
-    `Pagamento: ${payment[form.payment]}`,
+    payment[form.payment],
+    `Referência: ${order.reference}`,
     '_Pedido via cardapiolaburguer.netlify.app_',
   ].join('\n\n');
 }

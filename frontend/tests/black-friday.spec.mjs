@@ -66,12 +66,12 @@ test('adicionais aparecem e entram no carrinho quando a API de promoções retor
   await expect(product.getByRole('checkbox')).toHaveCount(optionCount);
   await product.getByText('Bacon', { exact: true }).click();
   await expect(product.getByRole('checkbox', { name: /^Bacon/ })).toBeChecked();
-  await expect(product.getByText(brl(67.90), { exact: true })).toBeVisible();
+  await expect(product.getByText(brl(68.90), { exact: true })).toBeVisible();
   await product.getByRole('button', { name: 'Adicionar ao pedido' }).click();
   await page.getByRole('button', { name: 'Ver carrinho com 1 item' }).click();
   const cart = page.getByRole('dialog', { name: 'Seu carrinho' });
   await expect(cart.getByText('Bacon', { exact: true })).toBeVisible();
-  await expect(cart).toContainText(brl(67.90));
+  await expect(cart).toContainText(brl(68.90));
 });
 
 test('vitrine, produto, carrinho misto, revalidação e referência', async ({ page, request }, info) => {
@@ -124,6 +124,8 @@ test('vitrine, produto, carrinho misto, revalidação e referência', async ({ p
   await cart.getByLabel('Seu nome').fill('Cliente de teste');
   await cart.getByLabel('Tipo de entrega').selectOption('entrega');
   await cart.getByLabel('Endereço e número').fill('Rua de teste, 10');
+  await cart.getByLabel('Bairro').fill('Centro');
+  await cart.getByLabel('Complemento').fill('Apto 2');
   await expect(cart.getByText('Frete a combinar com a loja.')).toBeVisible();
   await cart.getByLabel('Forma de pagamento').scrollIntoViewIfNeeded();
   await proof(page, info, 'checkout');
@@ -137,8 +139,12 @@ test('vitrine, produto, carrinho misto, revalidação e referência', async ({ p
   await expect(cart.getByRole('heading', { name: 'Pedido preparado' })).toBeVisible();
   const link = await cart.getByRole('link', { name: 'Abrir WhatsApp' }).getAttribute('href');
   const message = new URL(link).searchParams.get('text');
-  expect(message).toContain(brl(149.80));
-  expect(message).toContain('Frete a combinar');
+  expect(message).toMatch(/^📢 \*NOVO PEDIDO - \d{2}\/\d{2}\/\d{4}\* 📢/);
+  expect(message).toContain(`🍽️ Pedido:\n🍔 *Cheese*\n📦 Quantidade: *2*\n💰 Valor: *${brl(119.80)}*\n────────────────────`);
+  expect(message).toContain(`*🧾 Total: ${brl(149.80)}*`);
+  expect(message).toContain('🙍‍♂️ Cliente: Cliente de teste');
+  expect(message).toContain('📍 Entrega: Rua de teste, 10, Centro - Apto 2\nFrete a combinar com a loja.');
+  expect(message).toContain('💳 Pagamento: PIX');
   const reference = /Referência: ([a-f0-9-]+)/.exec(message)[1];
   const confirmed = await request.get(`${api}/pedidos/referencia/${reference}`, { headers });
   expect((await confirmed.json()).totalCents).toBe(14980);
@@ -212,9 +218,12 @@ test('menu lateral fecha e navega em desktop e mobile', async ({ page, request }
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   const categoryMenu = menu.getByRole('region', { name: 'Categorias do cardápio' });
   const categoryLinks = categoryMenu.getByRole('link');
-  await expect(categoryLinks).toHaveText([
+  await expect(categoryLinks.locator('span:not([aria-hidden])')).toHaveText([
     'Combos', 'Hambúrgueres', 'Camarão', 'Duplos', 'Agridoces', 'Agridoces com geleia',
     'À la minuta', 'Doces', 'Petiscos', 'Bebidas',
+  ]);
+  await expect(categoryLinks.locator('[aria-hidden="true"]')).toHaveText([
+    '🍱', '🍛', '🦐', '🥘', '🍖', '🍯', '🍱', '🍮', '🍟', '🥤',
   ]);
   expect(await categoryLinks.evaluateAll(links => links.map(link => link.hash)))
     .toEqual(Array.from({ length: 10 }, (_, index) => `#categoria-${index + 1}`));
@@ -240,7 +249,9 @@ test('menu lateral fecha e navega em desktop e mobile', async ({ page, request }
   await categoryMenu.getByRole('link', { name: 'Bebidas', exact: true }).click();
   await expect(menu).toBeHidden();
   await expect(page).toHaveURL(/\/#categoria-10$/);
-  await expect(page.getByRole('heading', { name: 'Bebidas', exact: true })).toBeFocused();
+  const drinksHeading = page.getByRole('heading', { name: 'Bebidas', exact: true });
+  await expect(drinksHeading).toBeFocused();
+  await expect(drinksHeading.locator('[aria-hidden="true"]')).toHaveText('🥤');
   await expect(page.getByRole('heading', { name: 'Refrigerante', exact: true })).toBeVisible();
 
   await trigger.click();
