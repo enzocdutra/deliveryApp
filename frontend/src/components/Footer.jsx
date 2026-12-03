@@ -11,6 +11,7 @@ const Footer = ({ onCartClick, cartCount, totalCents = 0, isCartOpen = false, st
         <button
           type="button"
           onClick={onCartClick}
+          data-store-open={storeOpen || undefined}
           className={`group flex w-full items-center justify-between gap-4 rounded-2xl border px-4 py-3 text-left shadow-2xl transition active:scale-[0.98] sm:w-auto sm:min-w-72 ${
             storeOpen
               ? 'border-amber-300 bg-stone-950 text-white hover:bg-stone-900'
@@ -18,7 +19,7 @@ const Footer = ({ onCartClick, cartCount, totalCents = 0, isCartOpen = false, st
           } ${isCartOpen ? 'scale-95 opacity-80' : 'scale-100 opacity-100'}`}
           aria-label={`Ver carrinho com ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`}
         >
-          <span className={`flex h-12 w-12 items-center justify-center rounded-full ${
+          <span className={`store-dock-icon flex h-12 w-12 items-center justify-center rounded-full ${
             storeOpen ? 'bg-amber-400 text-stone-950' : 'bg-red-100 text-red-700'
           }`}>
             <ShoppingCart size={22} />

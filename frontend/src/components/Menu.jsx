@@ -40,7 +40,7 @@ function ProductGrid({ products, onSelect, storeOpen, campaign }) {
 
 const searchKey = (value = '') => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 
-export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, extraOptions, redesigned }) {
+export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, extraOptions }) {
   const [selectedId, setSelectedId] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState(false);
@@ -78,10 +78,10 @@ export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, 
   const offers = products.filter(product => displayPricing(product, campaign).promotionId);
   const selected = products.find(product => product.id === selectedId);
   const onSelect = (product) => setSelectedId(product.id);
-  const query = redesigned ? params.get('q') || '' : '';
+  const query = params.get('q') || '';
   const normalizedQuery = searchKey(query.trim());
-  const category = redesigned && groups.some(group => group.key === params.get('categoria')) ? params.get('categoria') : '';
-  const offersOnly = Boolean(redesigned && campaign && params.get('ofertas') === '1');
+  const category = groups.some(group => group.key === params.get('categoria')) ? params.get('categoria') : '';
+  const offersOnly = Boolean(campaign && params.get('ofertas') === '1');
   const filtering = normalizedQuery || category || offersOnly;
   const visible = !filtering ? groups : groups
     .filter(group => !category || group.key === category)
@@ -135,8 +135,8 @@ export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, 
           </div>
         )}
 
-        {redesigned && <MenuFilters query={query} category={category} offersOnly={offersOnly}
-          campaign={campaign} categories={groups} count={count} onUpdate={onUpdate} />}
+        <MenuFilters query={query} category={category} offersOnly={offersOnly}
+          campaign={campaign} categories={groups} count={count} onUpdate={onUpdate} />
 
         {campaign && !filtering && (
           <section id="ofertas" className="store-offers mb-10 scroll-mt-6" aria-labelledby="offers-title">
@@ -144,7 +144,7 @@ export default function Menu({ onAddToCart, storeOpen, statusMessage, campaign, 
             {offers.length ? (
               <ProductGrid products={offers.slice(0, 4)} onSelect={onSelect} storeOpen={storeOpen} campaign={campaign} />
             ) : <p>{catalog === null ? 'Carregando ofertas…' : 'Consulte as ofertas disponíveis no cardápio.'}</p>}
-            {redesigned && offers.length > 4 && <button type="button" onClick={() => onUpdate('ofertas', '1')}
+            {offers.length > 4 && <button type="button" onClick={() => onUpdate('ofertas', '1')}
               className="mt-3 min-h-11 font-bold underline underline-offset-4">Ver todas as ofertas</button>}
           </section>
         )}

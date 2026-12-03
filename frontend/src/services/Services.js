@@ -1,7 +1,7 @@
 import axios from "axios";
 
 // URL do backend
-const API_URL = (import.meta.env.VITE_API_URL || "https://backend-production-c06b.up.railway.app").replace(/\/$/, "");
+const API_URL = (import.meta.env.VITE_API_URL || "https://deliveryapp-production-cdb3d9bc.up.railway.app").replace(/\/$/, "");
 
 // Função para pegar o token salvo
 const getToken = () => localStorage.getItem("token");

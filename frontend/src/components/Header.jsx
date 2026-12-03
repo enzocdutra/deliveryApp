@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Clock, MapPin, ShoppingBag, Utensils } from 'lucide-react';
+import { Clock, MapPin, Search, ShoppingBag, Utensils } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Logo from '../assets/Logo.png';
 import CoverImage from '../assets/Capa.jpg';
 import { STORE_HOURS } from '../lib/store-hours';
 import { CampaignBanner } from './Campaign';
 import StoreNavigation from './StoreNavigation';
 
-const Header = ({ storeOpen = false, statusMessage = '', campaign }) => {
+const heroActionClass = 'mt-8 inline-flex min-h-12 items-center gap-2 rounded-full bg-red-700 px-6 py-3 text-base font-black text-white shadow-xl shadow-red-950/40 transition hover:bg-red-800 active:scale-95';
+
+const Header = ({ storeOpen = false, statusMessage = '', campaign, onCartClick, cartCount }) => {
   const [failedVersion, setFailedVersion] = useState(null);
   const withBanner = Boolean((campaign?.bannerDesktop || campaign?.bannerMobile) && failedVersion !== campaign.version);
   const handleMenuClick = () => {
@@ -29,23 +32,32 @@ const Header = ({ storeOpen = false, statusMessage = '', campaign }) => {
               <img
                 src={Logo}
                 alt="LaBurguer"
-                className="h-14 w-14 rounded-full border-2 border-amber-300/70 object-cover shadow-xl sm:h-16 sm:w-16"
+                className="size-12 rounded-full border-2 border-red-500 object-cover shadow-xl sm:size-16"
               />
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Cardápio online</p>
-                <h1 className="text-2xl font-black text-white sm:text-3xl">La Burguer</h1>
+                <p className="text-xs font-bold uppercase tracking-wide text-red-300">Cardápio online</p>
+                <h1 className="text-lg font-black text-white sm:text-3xl">La Burguer</h1>
               </div>
             </div>
 
-            <div className="ml-auto flex shrink-0 items-center gap-3">
+            <nav className="ml-auto flex items-center gap-1 sm:gap-3" aria-label="Navegação da loja">
               <div className={`hidden items-center gap-2 rounded-full px-4 py-2 text-sm font-bold shadow-lg sm:flex ${
                 storeOpen ? 'bg-emerald-500 text-white' : 'bg-red-600 text-white'
               }`}>
                 <span className="h-2.5 w-2.5 rounded-full bg-white" />
                 {storeOpen ? 'Aberto agora' : 'Fechado'}
               </div>
+              <a href="#buscar" aria-label="Buscar no cardápio" className="grid size-11 place-items-center rounded-lg text-white hover:text-red-300"
+                onClick={() => document.getElementById('buscar')?.focus({ preventScroll: true })}>
+                <Search size={19} aria-hidden="true" />
+              </a>
+              <button type="button" onClick={onCartClick} className="relative grid size-11 cursor-pointer place-items-center rounded-lg text-white hover:text-red-300"
+                aria-label={`Abrir carrinho, ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`}>
+                <ShoppingBag size={19} aria-hidden="true" />
+                {cartCount > 0 && <span className="absolute top-0 right-0 rounded-full bg-red-700 px-1 text-xs font-bold text-white" aria-hidden="true">{cartCount}</span>}
+              </button>
               <StoreNavigation campaign={campaign} />
-            </div>
+            </nav>
           </div>
 
           <div className="store-hero-copy max-w-3xl pb-10 pt-20 text-left sm:pt-28">
@@ -56,7 +68,7 @@ const Header = ({ storeOpen = false, statusMessage = '', campaign }) => {
               {storeOpen ? 'Aberto agora' : 'Fechado no momento'}
             </div>
 
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-sm font-black uppercase tracking-wide text-stone-950 shadow-xl">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-red-800 px-4 py-2 text-sm font-black uppercase tracking-wide text-white shadow-xl">
               <Utensils size={16} />
               Artesanal, rápido e feito no capricho
             </div>
@@ -71,23 +83,24 @@ const Header = ({ storeOpen = false, statusMessage = '', campaign }) => {
 
             <div className="mt-7 grid gap-3 text-sm text-white sm:grid-cols-2">
               <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-                <Clock size={18} className="text-amber-300" />
+                <Clock size={18} className="shrink-0 text-red-300" />
                 <span>{statusMessage || `Pedidos das ${STORE_HOURS.label}`}</span>
               </div>
               <div id="retirada" tabIndex={-1} className="flex scroll-mt-4 items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-                <MapPin size={18} className="text-amber-300" />
+                <MapPin size={18} className="shrink-0 text-red-300" />
                 <span>Av. Presidente Vargas 24, Bagé</span>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleMenuClick}
-              className="mt-8 inline-flex min-h-12 items-center gap-2 rounded-full bg-red-600 px-6 py-3 text-base font-black text-white shadow-xl shadow-red-950/40 transition hover:bg-red-700 active:scale-95"
-            >
-              <ShoppingBag size={20} />
-              Ver cardápio
-            </button>
+            {campaign ? (
+              <Link to="/#ofertas" className={heroActionClass}>
+                <ShoppingBag size={20} aria-hidden="true" /> Ver ofertas
+              </Link>
+            ) : (
+              <button type="button" onClick={handleMenuClick} className={heroActionClass}>
+                <ShoppingBag size={20} aria-hidden="true" /> Ver cardápio
+              </button>
+            )}
           </div>
         </div>
       </div>

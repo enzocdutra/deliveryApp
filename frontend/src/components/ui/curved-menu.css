@@ -21,12 +21,15 @@
 }
 
 .curved-menu-trigger:hover { border-color: #f6be45; color: #f6be45; }
+.storefront-classic .curved-menu-trigger:hover { border-color: var(--color-red-300); color: var(--color-red-300); }
 
 dialog.curved-menu.store-dialog {
   --menu-paper: #fffaf1;
   --menu-ink: #211710;
   --menu-line: #ddcdb5;
   --menu-accent: #854514;
+  --menu-hover: #f8f2e7;
+  --menu-muted: #574638;
   --menu-curve: clamp(3rem, 8vw, 6rem);
   --menu-ease: cubic-bezier(.76, 0, .24, 1);
   position: fixed;
@@ -43,6 +46,15 @@ dialog.curved-menu.store-dialog {
   border-radius: 0;
   background: transparent;
   color: var(--menu-ink);
+}
+
+.storefront-classic dialog.curved-menu {
+  --menu-paper: var(--color-stone-950);
+  --menu-ink: var(--color-stone-100);
+  --menu-line: var(--color-stone-700);
+  --menu-accent: var(--color-red-300);
+  --menu-hover: var(--color-stone-800);
+  --menu-muted: var(--color-stone-300);
 }
 
 .curved-menu::backdrop { background: rgb(28 25 23 / 66%); }
@@ -80,7 +92,7 @@ dialog.curved-menu.store-dialog {
 
 .curved-menu-header h2 { font-size: 1rem; font-weight: 700; }
 .curved-menu-close { border-color: var(--menu-line); }
-.curved-menu-close:hover { border-color: var(--menu-ink); background: #f8f2e7; }
+.curved-menu-close:hover { border-color: var(--menu-ink); background: var(--menu-hover); }
 
 .curved-menu-content {
   display: flex;
@@ -126,7 +138,7 @@ dialog.curved-menu.store-dialog {
   font-weight: 600;
 }
 .curved-menu-categories a:hover { color: var(--menu-accent); text-decoration: underline; }
-.curved-menu-footer { margin-top: auto; padding-top: 1.5rem; color: #574638; font-size: .875rem; line-height: 1.55; }
+.curved-menu-footer { margin-top: auto; padding-top: 1.5rem; color: var(--menu-muted); font-size: .875rem; line-height: 1.55; }
 
 @media (max-width: 33rem) {
   .curved-menu-trigger { padding-inline: .5rem; }

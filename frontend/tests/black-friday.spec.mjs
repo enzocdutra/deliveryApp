@@ -4,10 +4,11 @@ import { join } from 'node:path';
 
 const api = 'http://127.0.0.1:3302';
 const proofPath = process.env.REVIEW_SCREENSHOTS;
+const redesigned = process.env.VITE_STOREFRONT_REDESIGN === 'true';
 const brl = amount => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(amount);
 
 async function proof(page, info, view) {
-  if (!proofPath || process.env.VITE_STOREFRONT_REDESIGN === 'false') return;
+  if (!proofPath) return;
   await mkdir(proofPath, { recursive: true });
   await page.evaluate(async () => {
     const visible = [...document.images].filter(image => {
@@ -16,7 +17,8 @@ async function proof(page, info, view) {
     });
     await Promise.allSettled(visible.map(image => image.decode()));
   });
-  await page.screenshot({ path: join(proofPath, `depois-${info.project.name}-${view}.png`), animations: 'disabled' });
+  const theme = redesigned ? 'depois' : 'classico';
+  await page.screenshot({ path: join(proofPath, `${theme}-${info.project.name}-${view}.png`), animations: 'disabled' });
 }
 
 async function operator(request) {
@@ -176,23 +178,22 @@ test('admin, upload responsivo, busca e redução de movimento', async ({ page, 
   await expect(banner).toBeVisible();
   await expect.poll(() => banner.evaluate(img => img.currentSrc)).toContain(info.project.name === 'mobile' ? '/banner/mobile' : '/banner/desktop');
   await expect.poll(() => banner.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-  if (process.env.VITE_STOREFRONT_REDESIGN !== 'false') {
-    await expect(page.locator('.lb-hero-scene')).toHaveCSS('background-image', /fachada-cardapio/);
-  }
+  const hero = page.locator(redesigned ? '.lb-hero-scene' : '.store-hero');
+  await expect(hero).toHaveCSS('background-image', redesigned ? /fachada-cardapio/ : /Capa.jpg/);
   await page.getByRole('link', { name: /Ver ofertas/ }).filter({ has: banner }).click();
   await expect(page.getByRole('heading', { name: 'Ofertas Black Friday' })).toBeVisible();
-  if (process.env.VITE_STOREFRONT_REDESIGN !== 'false') {
-    const search = page.getByRole('searchbox', { name: 'Buscar no cardápio' });
-    await search.fill('picles');
-    await expect(page.getByRole('heading', { name: 'American', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Cheese', exact: true })).toHaveCount(0);
-    await expect(page).toHaveURL(/q=picles/);
-    await search.clear();
-    const offersOnly = page.getByLabel('Só ofertas Black Friday');
-    await offersOnly.click();
-    await expect(offersOnly).toBeChecked();
-    await expect(page.getByRole('article').filter({ hasText: 'Refrigerante' })).toHaveCount(0);
-  }
+  const search = page.getByRole('searchbox', { name: 'Buscar no cardápio' });
+  await page.getByRole('link', { name: 'Buscar no cardápio' }).click();
+  await expect(search).toBeFocused();
+  await search.fill('picles');
+  await expect(page.getByRole('heading', { name: 'American', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cheese', exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/q=picles/);
+  await search.clear();
+  const offersOnly = page.getByLabel('Só ofertas Black Friday');
+  await offersOnly.click();
+  await expect(offersOnly).toBeChecked();
+  await expect(page.getByRole('article').filter({ hasText: 'Refrigerante' })).toHaveCount(0);
   await expect(page.locator('body')).toBeVisible();
   expect(await page.evaluate(() => performance.getEntriesByType('resource')
     .some(entry => entry.name.includes('/storefront/motion')))).toBe(false);
@@ -233,10 +234,8 @@ test('menu lateral fecha e navega em desktop e mobile', async ({ page, request }
   await expect(page).toHaveURL(/#retirada$/);
   await expect(page.locator('#retirada')).toBeVisible();
 
-  if (process.env.VITE_STOREFRONT_REDESIGN !== 'false') {
-    await page.getByRole('searchbox', { name: 'Buscar no cardápio' }).fill('Cheese');
-    await expect(page).toHaveURL(/\?q=Cheese/);
-  }
+  await page.getByRole('searchbox', { name: 'Buscar no cardápio' }).fill('Cheese');
+  await expect(page).toHaveURL(/\?q=Cheese/);
   await trigger.click();
   await categoryMenu.getByRole('link', { name: 'Bebidas', exact: true }).click();
   await expect(menu).toBeHidden();

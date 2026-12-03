@@ -12,7 +12,7 @@ import { useCampaign } from '../hooks/useCampaign';
 import { CampaignStrip } from '../components/Campaign';
 import { StorefrontHeader, StoreVisit } from '../storefront/Storefront';
 
-const redesigned = import.meta.env.VITE_STOREFRONT_REDESIGN !== 'false';
+const redesigned = import.meta.env.VITE_STOREFRONT_REDESIGN === 'true';
 
 const Home = () => {
   const { cart, addItemToCart } = useContext(CartContext);
@@ -67,16 +67,17 @@ const Home = () => {
   const totalCents = cart.reduce((total, item) => total + item.lineCents, 0);
 
   return (
-    <div ref={root} id="topo" data-storefront className={`w-full min-h-screen ${redesigned ? 'storefront-redesign' : 'bg-stone-950'}`}>
+    <div ref={root} id="topo" data-storefront className={`w-full min-h-screen ${redesigned ? 'storefront-redesign' : 'storefront-classic bg-stone-950'}`}>
       <a href="#menu" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3 focus:text-stone-950">
         Ir ao cardápio
       </a>
       <CampaignStrip campaign={campaign} waiting={!ready} />
       {redesigned
         ? <StorefrontHeader storeOpen={storeOpen} campaign={campaign} onCartClick={openCart} cartCount={cartCount} />
-        : <Header storeOpen={storeOpen} statusMessage={statusMessage} campaign={campaign} />}
+        : <Header storeOpen={storeOpen} statusMessage={statusMessage} campaign={campaign}
+          onCartClick={openCart} cartCount={cartCount} />}
       <Menu onAddToCart={addToCart} storeOpen={storeOpen} statusMessage={statusMessage}
-        campaign={campaign} extraOptions={extraOptions} redesigned={redesigned} />
+        campaign={campaign} extraOptions={extraOptions} />
       {redesigned && <StoreVisit />}
       <CartModal
         isOpen={isCartOpen}
