@@ -6,6 +6,12 @@ const extras = Object.values(extraOptions).flat();
 const timezone = 'America/Sao_Paulo';
 const timeFormat = new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' });
 const weekdayFormat = new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' });
+const hourMs = 60 * 60 * 1000;
+const weekendOpenings = ['2026-12-04', '2026-12-05', '2026-12-06']
+  .map(day => Date.parse(`${day}T15:00:00-03:00`));
+const weekendShiftMs = 10 * hourMs;
+const weekendStartsAt = weekendOpenings[0] - 15 * hourMs;
+const weekendEndsAt = weekendOpenings.at(-1) + weekendShiftMs;
 const flavorIds = new Set([
   'onion', 'bacon', 'cheese', 'doritos', 'barbecue', 'american', 'catupiry', '4-queijos',
   'sweet-chilli', 'nutella', 'banoffe', 'romeu-julieta', 'parrillero',
@@ -15,7 +21,16 @@ export const fallbackRodizio = {
   id: 'rodizio-na-caixa-lb', nome: 'Rodízio na caixa LB', categoria: 'Combos', preco: '150.00',
 };
 export const isRodizio = (product) => categoryKey(product.nome) === 'rodizio na caixa lb';
-export const isOpen = (now) => Number(timeFormat.format(now)) >= 19;
+export function isOpen(now) {
+  return weekendOpenings.some(opening => now >= opening && now < opening + weekendShiftMs)
+    || Number(timeFormat.format(now)) >= 19;
+}
+
+export function getOrderHoursLabel(now) {
+  return now >= weekendStartsAt && now < weekendEndsAt
+    ? '15h à 1h da madrugada seguinte (4 a 6/12)'
+    : '19h às 00h';
+}
 export const isUuid = (value) => typeof value === 'string'
   && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 

@@ -5,10 +5,9 @@ import logo from '../assets/logo-cardapio.webp';
 import storefront from '../assets/fachada-cardapio.webp';
 import { CampaignBanner } from '../components/Campaign';
 import StoreNavigation from '../components/StoreNavigation';
-import { STORE_HOURS } from '../lib/store-hours';
 import './storefront.css';
 
-export function StorefrontHeader({ campaign, storeOpen, onCartClick, cartCount }) {
+export function StorefrontHeader({ campaign, storeOpen, hoursLabel, onCartClick, cartCount }) {
   const [failedVersion, setFailedVersion] = useState(null);
   const hasArt = (campaign?.bannerDesktop || campaign?.bannerMobile) && failedVersion !== campaign.version;
 
@@ -29,7 +28,7 @@ export function StorefrontHeader({ campaign, storeOpen, onCartClick, cartCount }
               <ShoppingBag size={19} aria-hidden="true" /><span>Carrinho</span>
               {cartCount > 0 && <span className="lb-cart-count" aria-hidden="true">{cartCount}</span>}
             </button>
-            <StoreNavigation campaign={campaign} />
+            <StoreNavigation campaign={campaign} hoursLabel={hoursLabel} />
           </nav>
         </div>
 
@@ -50,7 +49,7 @@ export function StorefrontHeader({ campaign, storeOpen, onCartClick, cartCount }
         </div>
 
         <div className="lb-frame lb-service">
-          <p><Clock size={16} aria-hidden="true" /> <span>{storeOpen ? 'Aberto agora' : 'Fechado agora'} <span className="lb-service-extra">· Pedidos das {STORE_HOURS.label}</span></span></p>
+          <p><Clock size={16} aria-hidden="true" /> <span>{storeOpen ? 'Aberto agora' : 'Fechado agora'} <span className="lb-service-extra">· Pedidos das {hoursLabel}</span></span></p>
           <a href="#retirada"><MapPin size={16} aria-hidden="true" /> Av. Presidente Vargas 24, Bagé</a>
         </div>
       </div>
@@ -63,14 +62,14 @@ export function StorefrontHeader({ campaign, storeOpen, onCartClick, cartCount }
   );
 }
 
-export function StoreVisit() {
+export function StoreVisit({ hoursLabel }) {
   return (
     <section id="retirada" tabIndex={-1} className="lb-visit" aria-labelledby="visit-title">
       <div className="lb-frame lb-visit-inner">
         <div>
           <h2 id="visit-title">Retire na La Burguer</h2>
           <p>Av. Presidente Vargas 24, Bagé</p>
-          <p>Pedidos das {STORE_HOURS.label} pelo WhatsApp.</p>
+          <p>Pedidos das {hoursLabel} pelo WhatsApp.</p>
         </div>
         <a href="#menu" data-store-reveal>Voltar ao cardápio <ArrowDownRight size={17} aria-hidden="true" /></a>
       </div>

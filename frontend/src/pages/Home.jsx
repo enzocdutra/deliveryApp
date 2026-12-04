@@ -17,7 +17,7 @@ const redesigned = import.meta.env.VITE_STOREFRONT_REDESIGN === 'true';
 const Home = () => {
   const { cart, addItemToCart } = useContext(CartContext);
   const [isCartOpen, setCartOpen] = useState(false);
-  const { storeOpen, statusMessage } = useStoreStatus();
+  const { storeOpen, statusMessage, hoursLabel } = useStoreStatus();
 
   const { campaign, extraOptions, ready } = useCampaign();
   const root = useRef(null);
@@ -73,21 +73,22 @@ const Home = () => {
       </a>
       <CampaignStrip campaign={campaign} waiting={!ready} />
       {redesigned
-        ? <StorefrontHeader storeOpen={storeOpen} campaign={campaign} onCartClick={openCart} cartCount={cartCount} />
-        : <Header storeOpen={storeOpen} statusMessage={statusMessage} campaign={campaign}
+        ? <StorefrontHeader storeOpen={storeOpen} hoursLabel={hoursLabel} campaign={campaign} onCartClick={openCart} cartCount={cartCount} />
+        : <Header storeOpen={storeOpen} statusMessage={statusMessage} hoursLabel={hoursLabel} campaign={campaign}
           onCartClick={openCart} cartCount={cartCount} />}
       <Menu onAddToCart={addToCart} storeOpen={storeOpen} statusMessage={statusMessage}
         campaign={campaign} extraOptions={extraOptions} />
-      {redesigned && <StoreVisit />}
+      {redesigned && <StoreVisit hoursLabel={hoursLabel} />}
       <CartModal
         isOpen={isCartOpen}
         onClose={closeCart}
         storeOpen={storeOpen}
+        hoursLabel={hoursLabel}
         campaignVersion={campaign?.version}
       />
       <ToastContainer />
       <div className='bg-stone-100'>
-      <Footer onCartClick={openCart} cartCount={cartCount} totalCents={totalCents} isCartOpen={isCartOpen} storeOpen={storeOpen} />
+      <Footer onCartClick={openCart} cartCount={cartCount} totalCents={totalCents} isCartOpen={isCartOpen} storeOpen={storeOpen} hoursLabel={hoursLabel} />
       </div>
     </div>
   );

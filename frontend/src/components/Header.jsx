@@ -3,13 +3,12 @@ import { Clock, MapPin, Search, ShoppingBag, Utensils } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Logo from '../assets/Logo.png';
 import CoverImage from '../assets/Capa.jpg';
-import { STORE_HOURS } from '../lib/store-hours';
 import { CampaignBanner } from './Campaign';
 import StoreNavigation from './StoreNavigation';
 
 const heroActionClass = 'mt-8 inline-flex min-h-12 items-center gap-2 rounded-full bg-red-700 px-6 py-3 text-base font-black text-white shadow-xl shadow-red-950/40 transition hover:bg-red-800 active:scale-95';
 
-const Header = ({ storeOpen = false, statusMessage = '', campaign, onCartClick, cartCount }) => {
+const Header = ({ storeOpen = false, statusMessage = '', hoursLabel, campaign, onCartClick, cartCount }) => {
   const [failedVersion, setFailedVersion] = useState(null);
   const withBanner = Boolean((campaign?.bannerDesktop || campaign?.bannerMobile) && failedVersion !== campaign.version);
   const handleMenuClick = () => {
@@ -56,7 +55,7 @@ const Header = ({ storeOpen = false, statusMessage = '', campaign, onCartClick, 
                 <ShoppingBag size={19} aria-hidden="true" />
                 {cartCount > 0 && <span className="absolute top-0 right-0 rounded-full bg-red-700 px-1 text-xs font-bold text-white" aria-hidden="true">{cartCount}</span>}
               </button>
-              <StoreNavigation campaign={campaign} />
+              <StoreNavigation campaign={campaign} hoursLabel={hoursLabel} />
             </nav>
           </div>
 
@@ -78,13 +77,13 @@ const Header = ({ storeOpen = false, statusMessage = '', campaign, onCartClick, 
             </h2>
 
             <p className="mt-5 max-w-xl text-base leading-7 text-stone-100 sm:text-lg">
-              Peça pelo cardápio online e finalize pelo WhatsApp. Pedidos disponíveis das {STORE_HOURS.label}.
+              Peça pelo cardápio online e finalize pelo WhatsApp. Pedidos disponíveis das {hoursLabel}.
             </p>
 
             <div className="mt-7 grid gap-3 text-sm text-white sm:grid-cols-2">
               <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
                 <Clock size={18} className="shrink-0 text-red-300" />
-                <span>{statusMessage || `Pedidos das ${STORE_HOURS.label}`}</span>
+                <span>{statusMessage || `Pedidos das ${hoursLabel}`}</span>
               </div>
               <div id="retirada" tabIndex={-1} className="flex scroll-mt-4 items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
                 <MapPin size={18} className="shrink-0 text-red-300" />

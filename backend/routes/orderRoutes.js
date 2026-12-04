@@ -2,7 +2,7 @@ import { Router } from 'express';
 import pool from '../config/db.js';
 import { getCampaign } from '../models/promotionModel.js';
 import { requireOperator } from '../middleware/operatorMiddleware.js';
-import { fallbackRodizio, isOpen, isUuid, issueQuote, matchesQuote, OrderError, parseCart, priceCart } from '../services/orderPricing.js';
+import { fallbackRodizio, getOrderHoursLabel, isOpen, isUuid, issueQuote, matchesQuote, OrderError, parseCart, priceCart } from '../services/orderPricing.js';
 
 async function loadSnapshot(db, lines, campaign, locking = false) {
   const ids = lines.map(line => line.productId).filter(Number.isInteger);
@@ -85,7 +85,9 @@ export function createOrderRouter({ isTakingOrders = isOpen } = {}) {
 
       const campaign = await getCampaign(db, 'FOR SHARE');
       const { snapshot, nowMs } = await loadSnapshot(db, lines, campaign, true);
-      if (!isTakingOrders(nowMs)) throw new OrderError('Pedidos disponíveis das 19h às 00h, no horário de São Paulo.', 409);
+      if (!isTakingOrders(nowMs)) {
+        throw new OrderError(`Pedidos disponíveis das ${getOrderHoursLabel(nowMs)}, no horário de São Paulo.`, 409);
+      }
 
       if (!matchesQuote(snapshot, req.body, campaign, nowMs)) {
         await db.query('ROLLBACK');

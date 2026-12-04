@@ -65,7 +65,7 @@ const requestLines = cart => cart.map(item => ({
 const priceReviewMessage = 'O valor ou desconto mudou. Confira o subtotal atualizado antes de confirmar.';
 const initialForm = { clientName: '', delivery: 'retirar', address: '', neighborhood: '', complement: '', payment: 'pix', cardType: 'Débito', cardBrand: '', changeFor: '' };
 
-export default function CartModal({ isOpen, onClose, storeOpen, campaignVersion }) {
+export default function CartModal({ isOpen, onClose, storeOpen, hoursLabel, campaignVersion }) {
   const { cart, removeItemFromCart, clearCart } = useContext(CartContext);
   const [form, setForm] = useState(initialForm);
   const [review, setReview] = useState(null);
@@ -283,7 +283,7 @@ export default function CartModal({ isOpen, onClose, storeOpen, campaignVersion 
               ) : (
                 <button type="submit" disabled={busy || !storeOpen || !validFlavors || !available}
                   className="store-action min-h-12 w-full rounded-lg bg-red-700 px-3 py-2 font-bold text-white hover:bg-red-800 disabled:opacity-60">
-                  {!storeOpen ? 'Pedidos das 19h às 00h' : busy ? 'Validando pedido…' : needsReview ? 'Confirmar preço e abrir WhatsApp' : 'Enviar via WhatsApp'}
+                  {!storeOpen ? `Pedidos das ${hoursLabel}` : busy ? 'Validando pedido…' : needsReview ? 'Confirmar preço e abrir WhatsApp' : 'Enviar via WhatsApp'}
                 </button>
               )}
             </>

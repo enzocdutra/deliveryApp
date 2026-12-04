@@ -1,10 +1,9 @@
 import { menuCategories } from '../lib/menu-categories';
-import { STORE_HOURS } from '../lib/store-hours';
 import CurvedMenu from './ui/curved-menu';
 
 const categoryItems = menuCategories.map(({ title, anchor, icon }) => ({ label: title, to: `/#${anchor}`, icon }));
 
-export default function StoreNavigation({ campaign }) {
+export default function StoreNavigation({ campaign, hoursLabel }) {
   const items = [
     { label: 'Início', href: '#topo' },
     { label: 'Cardápio', href: '#menu' },
@@ -16,7 +15,7 @@ export default function StoreNavigation({ campaign }) {
     <CurvedMenu items={items} categoryItems={categoryItems} footer={
       <>
         <p>Av. Presidente Vargas 24, Bagé</p>
-        <p>Pedidos das {STORE_HOURS.label}</p>
+        <p>Pedidos das {hoursLabel}</p>
       </>
     } />
   );

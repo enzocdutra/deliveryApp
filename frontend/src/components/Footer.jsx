@@ -2,7 +2,7 @@ import React from 'react';
 import { ShoppingCart } from 'lucide-react';
 import { money } from '../lib/pricing';
 
-const Footer = ({ onCartClick, cartCount, totalCents = 0, isCartOpen = false, storeOpen = false }) => {
+const Footer = ({ onCartClick, cartCount, totalCents = 0, isCartOpen = false, storeOpen = false, hoursLabel }) => {
   const hasItems = cartCount > 0;
 
   return (
@@ -30,7 +30,7 @@ const Footer = ({ onCartClick, cartCount, totalCents = 0, isCartOpen = false, st
               {hasItems ? `${cartCount} item${cartCount !== 1 ? 's' : ''} no carrinho` : 'Seu carrinho'}
             </span>
             <span className={`block text-xs font-semibold ${storeOpen ? 'text-stone-300' : 'text-red-700'}`}>
-              {storeOpen ? 'Toque para finalizar' : 'Pedidos das 19h às 00h'}
+              {storeOpen ? 'Toque para finalizar' : `Pedidos das ${hoursLabel}`}
             </span>
           </span>
 

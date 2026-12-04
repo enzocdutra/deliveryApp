@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getStoreStatusMessage, isStoreOpen } from '../lib/store-hours';
+import { getStoreHoursLabel, getStoreStatusMessage, isStoreOpen } from '../lib/store-hours';
 
 export function useStoreStatus() {
   const [now, setNow] = useState(() => new Date());
@@ -17,6 +17,7 @@ export function useStoreStatus() {
   return {
     now,
     storeOpen,
+    hoursLabel: getStoreHoursLabel(now),
     statusMessage: getStoreStatusMessage(now),
   };
 }
