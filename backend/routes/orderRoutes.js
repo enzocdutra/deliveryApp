@@ -86,7 +86,7 @@ export function createOrderRouter({ isTakingOrders = isOpen } = {}) {
       const campaign = await getCampaign(db, 'FOR SHARE');
       const { snapshot, nowMs } = await loadSnapshot(db, lines, campaign, true);
       if (!isTakingOrders(nowMs)) {
-        throw new OrderError(`Pedidos disponíveis das ${getOrderHoursLabel(nowMs)}, no horário de São Paulo.`, 409);
+        throw new OrderError(`Pedidos disponíveis das ${getOrderHoursLabel()}, no horário de São Paulo.`, 409);
       }
 
       if (!matchesQuote(snapshot, req.body, campaign, nowMs)) {

@@ -64,8 +64,13 @@ export async function setupDatabase() {
       [randomBytes(32).toString('hex')],
     );
 
-    const catalogPrices = await readFile(new URL('../migrations/2026-12-03-cardapio.sql', import.meta.url), 'utf8');
-    await pool.query(catalogPrices);
+    for (const filename of [
+      '2026-12-03-cardapio.sql',
+      '2026-12-07-reativar-combos.sql',
+    ]) {
+      const migration = await readFile(new URL(`../migrations/${filename}`, import.meta.url), 'utf8');
+      await pool.query(migration);
+    }
 
     console.log('✅ Tabelas criadas/verificadas com sucesso!');
   } catch (error) {

@@ -17,7 +17,7 @@ export function useStoreStatus() {
   return {
     now,
     storeOpen,
-    hoursLabel: getStoreHoursLabel(now),
+    hoursLabel: getStoreHoursLabel(),
     statusMessage: getStoreStatusMessage(now),
   };
 }
